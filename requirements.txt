@@ -1,0 +1,8 @@
+# For installing with pip. The recommended setup is the conda environment: see environment.yml.
+rdkit>=2024.3
+fastapi>=0.110
+uvicorn>=0.29
+sqlalchemy>=2.0     # reads chemsearch's own SQLite data file
+python-dotenv>=1.0
+numpy>=1.26         # also installed by rdkit; used directly for similarity and clustering
+openpyxl>=3.1       # reading the Excel library files in chemsearch.build

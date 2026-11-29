@@ -1,0 +1,9 @@
+[
+ {
+  "code": "external",
+  "name": "External collection",
+  "short": "Partner compounds",
+  "description": "Held by a partner site and shipped on request. Agreement needed; allow extra delivery time.",
+  "icon": "external.svg"
+ }
+]

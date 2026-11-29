@@ -1,0 +1,26 @@
+# Keep everything but the code out of the Docker build context (the Dockerfile copies only what it names).
+.git
+.env
+data/
+deploy/build-report.csv
+.chemsearch_cache/
+*.db
+*.pkl
+# library files, library lists, storage lists
+*.xlsx
+*.xlsm
+*.xls
+*.csv
+*.tsv
+library-files/
+# structures written for, and charges predicted by, cxcalc
+*.sdf
+*.sdf.gz
+charge*.txt
+# downloads from the page
+search_*.json
+id_not_found.txt
+*.zip
+# Python
+.venv/
+**/__pycache__/

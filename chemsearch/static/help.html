@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How to use the Compound Explorer</title>
+<link rel="icon" href="static/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="static/favicon.ico" sizes="16x16 32x32 48x48">
+<meta name="author" content="Flavio Ballante, Chemical Biology Consortium Sweden (CBCS-KI), Karolinska Institutet - 2026 | e-mail: flavio.ballante@ki.se">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  /* ---- colours and fonts */
+  :root {
+    --bg: #f6f5f1; --panel: #ffffff; --ink: #1d2327; --muted: #67707a; --line: #dedbd2;
+    --accent: #0f6e63; --accent-soft: #e2f0ed; --warn: #a14b12;
+    --mono: "IBM Plex Mono", ui-monospace, monospace; --sans: "IBM Plex Sans", system-ui, sans-serif;
+  }
+  /* ---- page layout: contents list on the left, text on the right */
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; scroll-padding-top: 16px; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.6 var(--sans); }
+  .wrap { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 28px; max-width: 1240px; margin: 0 auto; padding: 24px 24px 80px; }
+  nav { position: sticky; top: 16px; align-self: start; font-size: 14px; }
+  nav .back { display: inline-block; margin-bottom: 14px; color: var(--accent); text-decoration: none; font-weight: 500; }
+  nav ol { list-style: none; margin: 0; padding: 0; border-left: 2px solid var(--line); }
+  nav li a { display: block; padding: 4px 0 4px 12px; color: var(--muted); text-decoration: none; margin-left: -2px; border-left: 2px solid transparent; }
+  nav li a:hover { color: var(--ink); border-left-color: var(--accent); }
+  article { min-width: 0; }
+  /* ---- title (with the app icon) and text */
+  .titlerow { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 4px; }
+  .titlerow h1 { margin: 0; }
+  .titleicon { width: 52px; height: 52px; flex: none; }
+  h1 { font-size: 26px; margin: 0 0 4px; letter-spacing: -0.015em; }
+  .lede { color: var(--muted); margin: 0 0 22px; font-size: 16px; max-width: 72ch; }
+  section { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 20px 24px; margin-bottom: 16px; }
+  h2 { font-size: 18px; margin: 0 0 10px; }
+  h3 { font-size: 15px; margin: 18px 0 6px; }
+  p, li { max-width: 78ch; }
+  ul { padding-left: 20px; } li { margin: 4px 0; }
+  code, kbd { font: 13px var(--mono); background: var(--bg); border-radius: 4px; padding: 1px 5px; }
+  .ui { font-weight: 600; white-space: nowrap; }
+  /* ---- tables, workflow boxes, notes and the availability list */
+  table { border-collapse: collapse; width: 100%; font-size: 14px; margin: 8px 0; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); font-weight: 600; }
+  td:first-child { font-weight: 600; white-space: nowrap; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin-top: 10px; }
+  .recipe { border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; background: #fbfbf9; }
+  .recipe b { display: block; margin-bottom: 4px; }
+  .recipe ol { margin: 0; padding-left: 18px; font-size: 14px; }
+  .note { background: #fdf3e7; color: var(--warn); border-radius: 8px; padding: 10px 14px; font-size: 14px; margin-top: 10px; }
+  .dot { display: inline-block; width: 11px; height: 11px; border-radius: 50%; vertical-align: -1px; margin-right: 6px; }
+  .storage-list { display: grid; gap: 10px; margin-top: 12px; }
+  .storage-list .st { display: grid; grid-template-columns: 34px 1fr; gap: 4px 12px; align-items: start; }
+  .storage-list .ic { width: 30px; height: 30px; border: 1px solid var(--line); border-radius: 7px; display: flex; align-items: center; justify-content: center; background: #fff; }
+  .storage-list .ic img { width: 20px; height: 20px; }
+  .storage-list b { display: block; }
+  .legend { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 4px 16px; font-size: 14px; margin: 8px 0; }
+  .muted { color: var(--muted); }
+  /* ---- narrow screens: one column */
+  @media (max-width: 860px) { .wrap { grid-template-columns: 1fr; padding: 16px; } nav { position: static; } nav ol { display: flex; flex-wrap: wrap; gap: 4px 12px; border: 0; } nav li a { padding: 2px 0; border: 0; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+    <!-- contents list -->
+  <nav aria-label="Contents">
+    <a class="back" href="./">&larr; Back to the search</a>
+    <ol>
+      <li><a href="#glance">At a glance</a></li>
+      <li><a href="#query">Entering a structure</a></li>
+      <li><a href="#searches">The five searches</a></li>
+      <li><a href="#filters">Advanced options (filters)</a></li>
+      <li><a href="#results">Results</a></li>
+      <li id="navStorage" hidden><a href="#storage">Availability</a></li>
+      <li><a href="#mcs">Common substructure</a></li>
+      <li><a href="#core">Common core &amp; R groups</a></li>
+      <li><a href="#pharm">Pharmacophore</a></li>
+      <li><a href="#cluster">Clustering</a></li>
+      <li><a href="#recipes">Typical workflows</a></li>
+      <li><a href="#data">About the data</a></li>
+    </ol>
+  </nav>
+
+    <!-- the explanations, one section per topic -->
+  <article>
+    <div class="titlerow"><h1>How to use the <span id="appName">Compound Explorer</span></h1><img class="titleicon" src="static/favicon.svg" alt="" width="52" height="52"></div>
+    <p class="lede">Find compounds in the collection by ID, by structure or by their properties, narrow the results with filters, and compare a set of hits through their common core, the substituents around it and their pharmacophore features.</p>
+
+    <section id="glance">
+      <h2>At a glance</h2>
+      <p>The panel on the left is where you ask; the results fill the rest of the window. Choose a search with the tabs at the top of the panel, enter the query, and press <span class="ui">Search</span>. The line under the title shows how many structures can be searched.</p>
+      <table>
+        <thead><tr><th>Search</th><th>You give</th><th>You get</th></tr></thead>
+        <tbody>
+          <tr><td>ID</td><td>compound IDs or batch IDs, one or many</td><td>those compounds</td></tr>
+          <tr><td>Exact</td><td>a structure</td><td>the same compound (optionally ignoring stereochemistry)</td></tr>
+          <tr><td>Similarity</td><td>a structure and a threshold</td><td>similar compounds, most similar first, with their similarity score</td></tr>
+          <tr><td>Substructure</td><td>a structure or SMARTS pattern</td><td>every compound containing it, with the match highlighted</td></tr>
+          <tr><td>Properties</td><td>only filters</td><td>every compound that passes them</td></tr>
+        </tbody>
+      </table>
+      <p>Every search can be combined with the filters under <span class="ui">Advanced options</span> (libraries, Rule of 5 / 3, property ranges, PAINS, covalent groups). <span class="ui">Max results</span> limits how many compounds are shown (up to 5,000; with long lists, structures are drawn as you scroll to them); filters are applied first, so you still get up to that many compounds that pass them.</p>
+    </section>
+
+    <section id="query">
+      <h2>Entering a structure</h2>
+      <ul>
+        <li><b>Draw it</b> in the editor (JSME). Pick an atom or ring from the toolbars and click in the drawing area; click a bond to change its order.</li>
+        <li><b>Or paste it</b> in the box under the editor: SMILES, SMARTS, InChI or a molfile. A drawing also fills this box with its SMILES as you draw; the search uses what is in the box, so you can fine-tune the query there.</li>
+        <li><span class="ui">Load into editor</span> draws the pasted structure, so you can modify it; <span class="ui">Clear</span> empties both.</li>
+        <li>From any result, <span class="ui">Edit as query</span> puts that compound in the editor, ready to change and search again.</li>
+      </ul>
+    </section>
+
+    <section id="searches">
+      <h2>The five searches</h2>
+      <h3>ID</h3>
+      <p>Type or paste compound IDs or batch IDs, separated by commas or new lines; a batch ID finds the compound it belongs to. Press <kbd>Enter</kbd> to search (<kbd>Shift</kbd>+<kbd>Enter</kbd> for a new line). <span class="ui">Prefix match</span> finds every ID that starts with the (first) text, e.g. <code>CBK0123</code>.</p>
+      <p>IDs that are not in the collection are counted in the summary line above the results, and the first few are named in a note. <span class="ui">Download not found</span>, next to <span class="ui">Export CSV</span>, saves the full list as a text file (<code>id_not_found.txt</code>), one ID per line, ready to check or paste back into the ID box. An ID that is in the collection but removed by the filters is not "not found": it is counted under "removed by filters".</p>
+      <p><span class="ui">Closest analogues</span> (with <span class="ui">up to 1 ... 50 per ID</span>) also finds, for each compound found, the most similar other compounds in the collection: Tanimoto similarity on the same Morgan fingerprints as the similarity search, most similar first. <span class="ui">Lowest Tanimoto similarity</span> (0 to 1; 0 by default, meaning no limit) leaves out analogues less similar than that to their compound: with 0.70, a compound gets at most the asked number of analogues, but only those with a similarity of 0.70 or more, and none if no compound is that similar. Each compound then starts a group: a line with its ID and how many analogues follow, its card, and the cards of its analogues, each showing its similarity to that compound. Analogues follow the <a href="#filters">filters</a> (e.g. only compounds in plate storage), and compounds with no similarity at all are never shown, so a group can have fewer analogues than asked for. A compound can appear in several groups, and also as a query itself.</p>
+      <p>Analogues are looked up for at most 500 compounds, and only as far as 5,000 cards in all (compounds plus analogues): 300 IDs with 50 analogues each get analogues for the first 94 of them. Compounds beyond that are shown without analogues, with a note. Looking up analogues takes about 0.04 s per ID on the whole collection, so 100 IDs take a few seconds and 500 about 20 s. <span class="ui">Export CSV</span> then saves <code>id_analogues.csv</code>, with three extra columns first: <code>query_id</code> (the ID of the compound the row belongs to), <code>role</code> (<code>query</code> or <code>analogue</code>) and <code>analogue_rank</code> (1 = most similar); <code>similarity_to_query</code> takes the place of <code>score</code>. <span class="ui">Save search</span> keeps the option, the number per ID and the lowest similarity.</p>
+      <h3>Exact</h3>
+      <p>Finds the identical compound, compared by its standard InChIKey, so different drawings of the same molecule (e.g. aromatic or Kekul&eacute; rings, some tautomers) match. <span class="ui">Ignore stereochemistry</span> also matches stereoisomers and racemates of the query.</p>
+      <h3>Similarity</h3>
+      <p>Compares fingerprints of the query and every compound (Tanimoto similarity on Morgan fingerprints, radius 2, 2048 bits). The slider sets the minimum similarity, from 0.1 to 1. As a rough guide:</p>
+      <ul>
+        <li><b>0.7 and above</b>: close analogues, usually the same scaffold with small changes;</li>
+        <li><b>0.5-0.7</b>: related compounds, often sharing the main ring system;</li>
+        <li><b>below 0.5</b>: increasingly distant; useful for scaffold hopping, with more noise.</li>
+      </ul>
+      <p>Results are sorted by similarity, shown on each card.</p>
+      <h3>Substructure</h3>
+      <p>Finds every compound that contains the query, and highlights the matched atoms. A drawn or SMILES query matches as drawn; to write a more general pattern, choose <span class="ui">SMARTS</span> as the query type, e.g. <code>[#6]C(=O)[OX2H1]</code> for a carboxylic acid on any carbon, or <code>c1ccc2[nH]ccc2c1</code> for an indole. <span class="ui">Respect chirality</span> only matches compounds with the same stereochemistry as the query.</p>
+      <h3>Properties</h3>
+      <p>No structure: lists every compound that passes the filters under <span class="ui">Advanced options</span> (which open when you choose this tab). Set at least one filter, e.g. a library and <span class="ui">Rule of 3: passes</span>.</p>
+    </section>
+
+    <section id="filters">
+      <h2>Advanced options (filters)</h2>
+      <p>Click <span class="ui">Advanced options</span> under the Search button to show the filters. A badge (e.g. <b>2 active</b>) shows how many are in use even when the section is closed. <span class="ui">Clear filters</span> resets them all.</p>
+      <table>
+        <thead><tr><th>Filter</th><th>What it does</th></tr></thead>
+        <tbody>
+          <tr><td>Libraries</td><td>Keeps compounds in any of the ticked libraries. Tick a library type to select all its libraries; the numbers are how many compounds each holds.</td></tr>
+          <tr><td>Availability</td><td>Keeps compounds stored in any of the ticked ways, e.g. source plates, microtubes or vials (see <a href="#storage">Availability</a>). For example, tick only <em>01 Plate storage</em> to keep compounds that can be dispensed directly from source plates. Shown when the collection includes storage information.</td></tr>
+          <tr><td>Rule of 5</td><td>Lipinski (1997): MW &le; 500, cLogP &le; 5, H-bond donors (NH + OH) &le; 5, H-bond acceptors (N + O) &le; 10. Choose <em>passes</em> or <em>fails</em>, then <b>tick the criteria that should count</b> (untick one to ignore it) and <b>how many of the ticked criteria a compound may violate</b>: Lipinski's own rule allows 1.</td></tr>
+          <tr><td>Rule of 3</td><td>Congreve (2003), for fragments: MW &lt; 300, cLogP &le; 3, H-bond donors &le; 3, acceptors &le; 3, and optionally the two extra criteria from the same paper, rotatable bonds &le; 3 and TPSA &le; 60 &Aring;&sup2; (unticked by default). As for the Rule of 5, tick the criteria that count and how many may be violated (strictly: none).</td></tr>
+          <tr><td>Ranges</td><td>Minimum and/or maximum for heavy atoms, molecular weight, cLogP (Wildman-Crippen), aromatic rings, aliphatic rings, fraction of sp&sup3; carbons (Fsp3) and net charge (see <a href="#charge">Net charge</a> below). Leave a box empty for no limit.</td></tr>
+          <tr><td>Covalent groups</td><td>Electrophilic groups that can react with a protein: acrylamides and other Michael acceptors, vinyl sulfones, &alpha;-halo carbonyls, epoxides, aziridines, &beta;-lactams, sulfonyl fluorides, acyl and sulfonyl chlorides, iso(thio)cyanates, cyanamides, alkyl bromides and iodides, and reversible ones (aldehydes, &alpha;-ketoamides, boronic acids). <em>Exclude</em> them, or keep <em>only</em> those with one.</td></tr>
+          <tr><td>PAINS</td><td>Pan-assay interference compounds: substructures that often give false positives in assays (Baell &amp; Holloway 2010, the PAINS A, B and C sets). <em>Exclude</em> them, or show <em>only</em> them.</td></tr>
+        </tbody>
+      </table>
+      <p class="muted">All properties are calculated on the parent structure (the largest fragment), so salts, counter-ions and solvents don't change them; a sodium carboxylate counts as charge -1.</p>
+      <h3 id="charge">Net charge: two cases</h3>
+      <p>Which net charge the filter and the cards use depends on the data the site was built with:</p>
+      <ul>
+        <li><b>Predicted net charge at pH 7.4</b>, when predicted charges were provided: the charge of each compound's major species at physiological pH, predicted with ChemAxon's <code>cxcalc</code> on the parent structure. Carboxylic acids then count -1 and aliphatic amines +1, as they are at pH 7.4, whatever form the structure was drawn in. Compounds without a prediction don't pass a filter on it. The cards show this as <em>Charge pH 7.4</em>, next to the formal charge.</li>
+        <li><b>Net charge (formal, as stored)</b>, otherwise: the formal charge of the structure exactly as it is stored (its parent, without counter-ions), not the charge at physiological pH. A carboxylic acid drawn as COOH counts 0, the same acid stored as a sodium carboxylate -1; an amine counts 0 unless it was drawn protonated. The cards show it as <em>Formal charge</em>.</li>
+      </ul>
+      <p class="muted">The filter's label under Advanced options always says which of the two it is; hover over it for a short explanation. Predicted charges are estimates: groups with a pKa close to 7.4 are only partly ionised, and the major species is what is counted.</p>
+      <div class="note">PAINS and covalent groups are structural alerts, not proof: a flagged compound may behave well in your assay, and some alerts are weak (a steroid enone counts as a Michael acceptor). Use them to prioritise and to look closer, not as a verdict.</div>
+    </section>
+
+    <section id="results">
+      <h2>Results</h2>
+      <ul>
+        <li>Each card shows the structure and the compound ID; flagged compounds carry a <b>PAINS</b> or <b>Covalent</b> badge, similarity results their score, and small icons show how the compound is stored (see <a href="#storage">Availability</a>, when the collection includes it). The details list which Rule of 5 and Rule of 3 criteria the compound violates, with the values.</li>
+        <li><b>Click a structure or its ID</b> to show its details: the SMILES (click it to copy), batch IDs, libraries, all calculated properties, which alert was found, and the buttons <span class="ui">Find similar</span> (a similarity search with this compound) and <span class="ui">Edit as query</span>. Click again to hide them.</li>
+        <li><span class="ui">Expand all</span> / <span class="ui">Collapse all</span> does every card at once.</li>
+        <li><span class="ui">Export CSV</span> saves the results, with all their data and properties, as a file for Excel or other tools. With <a href="#cluster">clustering</a> on, it also has each compound's cluster.</li>
+        <li><span class="ui">Download not found</span> (ID search only, when some IDs are not in the collection) saves those IDs as a text file, one per line; see <a href="#searches">ID search</a>.</li>
+        <li id="saved"><span class="ui">Save search</span> saves what is in the search panel as a small file (.json): the search type, the IDs or the structure, its settings, Max results and the filters. <span class="ui">Load search</span> opens such a file, fills in the panel and runs the search. Use it to repeat a search later, or to send it to a colleague instead of a long list of IDs. The file holds the search, not the results, so a loaded search always shows the current data. Nothing is kept on the server. If the file uses a library, an availability class or a filter that this collection doesn't have, that part is left out and a note says so.</li>
+      </ul>
+    </section>
+
+    <section id="storage" hidden>
+      <h2>Availability</h2>
+      <p>Icons next to the compound ID show how the compound is stored, and so how quickly and easily it can be provided. A compound can be stored in more than one way. Hover over an icon (or tap it) for its explanation; the card details and the CSV export list the same.</p>
+      <div id="storageList" class="storage-list"></div>
+    </section>
+
+    <section id="mcs">
+      <h2>Common substructure</h2>
+      <p>Tick <span class="ui">Common substructure</span> above the results, after any search. The tool finds the maximum common substructure (MCS) of the compounds shown, highlights it in every card, and redraws all of them so that the common part sits in the same place and orientation: the differences between the compounds are then easy to see.</p>
+      <ul>
+        <li><b>in all compounds / &ge; 90% / &ge; 75% / &ge; 50%</b>: how many of the results must contain it. One unusual compound can shrink the common part to a single ring; lowering this ignores such outliers, which are tagged <em>not in MCS</em>.</li>
+        <li><b>whole rings</b> (on by default): rings are matched only as whole rings, which gives chemically sensible cores. Untick it to allow partial rings and chains.</li>
+        <li>The bar above the results gives the size of the MCS, how many compounds contain it, and its SMARTS, with <span class="ui">Copy SMARTS</span> and <span class="ui">Search with it</span> (a substructure search for the core, to find every compound sharing it).</li>
+      </ul>
+      <p class="muted">It works on up to 1,000 results. Charges, isotopes and stereochemistry are ignored when comparing. With many or very diverse compounds the search stops after a few seconds and uses the largest common part found by then; the bar says so.</p>
+    </section>
+
+    <section id="core">
+      <h2>Common core &amp; R groups</h2>
+      <p>With <span class="ui">Common substructure</span> on, the panel under the Search button shows the core on its own, in the same orientation as the cards, with an <b>R</b> vector on every atom where at least one compound carries a substituent. Positions are numbered R1, R2, ... clockwise from the top, and each vector points the way the substituents point in the cards.</p>
+      <p>Under the picture, e.g. <code>R2 46/100</code> means 46 of the 100 compounds have a substituent at R2. On ring atoms a fused ring also counts as a substituent, so a vector there can also mean "a ring is fused here".</p>
+    </section>
+
+    <section id="pharm">
+      <h2>Pharmacophore</h2>
+      <p>Drawn on the core (switch it with <span class="ui">Pharmacophore</span>): a summary of where pharmacophore features occur in the result set.</p>
+      <div class="legend">
+        <span><i class="dot" style="background:#16a34a"></i>H-bond donor</span>
+        <span><i class="dot" style="background:#dc2626"></i>H-bond acceptor</span>
+        <span><i class="dot" style="background:#2563eb"></i>Positive ionizable (basic)</span>
+        <span><i class="dot" style="background:#c026d3"></i>Negative ionizable (acidic)</span>
+        <span><i class="dot" style="background:#7c3aed"></i>Aromatic ring</span>
+        <span><i class="dot" style="background:#d97706"></i>Hydrophobic</span>
+      </div>
+      <ul>
+        <li><b>On the core</b>: aromatic and hydrophobic regions are shaded circles; donors, acceptors and charged atoms get a coloured ring. Their strength shows the share of compounds that have the feature there (e.g. an indole NH stops being a donor once the N is substituted).</li>
+        <li><b>At each R position</b>: a row of dots beyond the R label, one per feature type found in the substituents there, sized by how often it occurs.</li>
+        <li>Hover a marker for the exact numbers. The table lists the same per position, with the typical distance from the core in bonds: <code>Pos 33% &middot; 5b</code> means a basic group five bonds out, in a third of the substituents.</li>
+        <li>The selector hides rare features (below 10, 25, 50 or 75%).</li>
+      </ul>
+      <p class="muted">Features follow RDKit's standard definitions. This is a 2D summary of what the compounds contain, not a 3D pharmacophore model, and it says nothing about activity.</p>
+    </section>
+
+    <section id="cluster">
+      <h2>Clustering</h2>
+      <p>With <span class="ui">Cluster</span> on (above the results, under <span class="ui">Common substructure</span>), the results are grouped into clusters of similar compounds. It is useful after a similarity or substructure search that returns many close analogues, for example to pick one compound per chemotype.</p>
+      <ul>
+        <li><b>Method</b>: Taylor-Butina clustering on the same Morgan fingerprints as the similarity search. Two compounds are neighbours when their Tanimoto similarity is at least the chosen value. The compound with the most neighbours becomes the centre of the first cluster, together with all its neighbours; this is repeated with the compounds left over until every compound is in a cluster.</li>
+        <li><b>similarity &ge; 0.4 ... 0.8</b> (0.6 by default): how similar two compounds must be to be neighbours. A higher value gives more, tighter clusters; a lower value fewer, broader ones.</li>
+        <li><b>Representative</b>: each cluster's centre, the compound with the most neighbours among the results, so the most typical member of its cluster. When two compounds have equally many neighbours, the one listed first wins (in a similarity search, the one more similar to the query).</li>
+        <li><b>How they are shown</b>: clusters are numbered from 1, largest first. Each cluster starts with a line giving its size and representative. Every card has a tag with its cluster (e.g. <code>C3</code>); the representative is outlined and its tag also gives the cluster size (e.g. <code>C3 &middot; 12</code>). Compounds with no neighbour are clusters of one compound; they come last, under a single line. The line above the results gives the number of clusters.</li>
+        <li><span class="ui">representatives only</span> shows just one card per cluster, its representative.</li>
+        <li><span class="ui">Export CSV</span> then adds four columns to every compound, with the rows in cluster order: <code>cluster</code> (its number), <code>cluster_size</code>, <code>cluster_representative</code> (the representative's ID) and <code>is_representative</code> (yes/no). The file always has all the compounds, also with <span class="ui">representatives only</span>.</li>
+        <li>The clusters are made from the results shown (up to <span class="ui">Max results</span>, at most 5,000). While <span class="ui">Cluster</span> is on, every new search is clustered again.</li>
+      </ul>
+    </section>
+
+    <section id="recipes">
+      <h2>Typical workflows</h2>
+      <div class="grid">
+        <div class="recipe"><b>Analogues of a hit</b><ol>
+          <li>ID tab: enter the hit's ID, Search.</li>
+          <li>Open its card, <span class="ui">Find similar</span>.</li>
+          <li>Lower the threshold to ~0.5 for a broader set.</li></ol></div>
+        <div class="recipe"><b>Everything with a scaffold</b><ol>
+          <li>Substructure tab: draw the scaffold.</li>
+          <li>Search; tick <span class="ui">Common substructure</span>.</li>
+          <li>Read the R positions and their pharmacophore in the core panel.</li></ol></div>
+        <div class="recipe"><b>A fragment set</b><ol>
+          <li>Properties tab.</li>
+          <li>Advanced options: tick the fragment libraries, Rule of 3 <em>passes</em> (e.g. allowing 1 violation, or with cLogP unticked), PAINS and covalent <em>exclude</em>, and, for direct dispensing, Availability <em>01 Plate storage</em>.</li>
+          <li>Search, then <span class="ui">Export CSV</span>.</li></ol></div>
+        <div class="recipe"><b>Covalent binders for a target</b><ol>
+          <li>Substructure or similarity search around your series.</li>
+          <li>Advanced options: covalent groups <em>only with</em>.</li>
+          <li>Open the cards to see which warhead each carries.</li></ol></div>
+        <div class="recipe"><b>Is this compound in the collection?</b><ol>
+          <li>Exact tab: paste its SMILES or draw it.</li>
+          <li>Tick <span class="ui">Ignore stereochemistry</span> to also find its stereoisomers.</li></ol></div>
+        <div class="recipe"><b>Look up a list of IDs</b><ol>
+          <li>ID tab: paste the IDs (compound or batch), one per line.</li>
+          <li>Set Max results high enough; <span class="ui">Export CSV</span>.</li></ol></div>
+      </div>
+    </section>
+
+    <section id="data">
+      <h2>About the data</h2>
+      <ul>
+        <li>One entry per compound, with all its batch IDs and the libraries it belongs to. Searching for a batch ID finds its compound.</li>
+        <li>Structures are the standardised SMILES; properties and alerts are calculated from them, on the parent structure.</li>
+        <li>The site is read-only: searches never change the data. <span id="count"></span></li>
+        <li>For scripts: every search is also available as a web API, documented at <a href="docs">docs</a>.</li>
+      </ul>
+    </section>
+    <!-- author credit -->
+    <p class="muted" style="font-size:13px;margin-top:24px">Compound Explorer &middot; <span style="white-space:nowrap">Flavio Ballante</span>, Chemical Biology Consortium Sweden <span style="white-space:nowrap">(CBCS-KI)</span>, Karolinska Institutet - 2026 | <span style="white-space:nowrap">e-mail: <a href="mailto:flavio.ballante@ki.se">flavio.ballante@ki.se</a></span></p>
+  </article>
+</div>
+<script>
+// Fill in what depends on the data: the number of structures, and the availability
+// section with the storage classes (shown only when the data has storage information).
+fetch("api/status").then(r => r.json()).then(s => {
+  if (s.structures) document.getElementById("count").textContent = `It currently holds ${s.structures.toLocaleString()} searchable structures.`;
+  if (s.storage && s.storage.length) {  // storage classes and descriptions: chemsearch/storage.py
+        // escape text for use in HTML
+    const esc = t => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+    document.getElementById("storageList").innerHTML = s.storage.map(d => `<div class="st">
+      <span class="ic"><img src="${esc(d.icon_url)}" alt=""></span>
+      <div><b>${esc(d.number)} ${esc(d.name)}${!d.short || d.short.includes(d.name) ? "" : " &middot; " + esc(d.short)}</b>${esc(d.description)}</div></div>`).join("");
+    document.getElementById("storage").hidden = false;
+    document.getElementById("navStorage").hidden = false;
+  }
+}).catch(() => {});
+</script>
+</body>
+</html>

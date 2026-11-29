@@ -1,0 +1,10 @@
+# Pinned versions for the public Docker image (the versions this app was tested with).
+# The image only reads the SQLite file made by chemsearch.build.
+rdkit==2026.9.1
+fastapi==0.143.0
+starlette==1.6.0
+pydantic==2.13.5
+uvicorn==0.53.0
+SQLAlchemy==2.1.4
+python-dotenv==1.2.3
+numpy>=1.26

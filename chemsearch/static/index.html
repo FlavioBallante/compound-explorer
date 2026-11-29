@@ -1,0 +1,1335 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Compound Explorer</title>
+<link rel="icon" href="static/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="static/favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  /* ---- colours and fonts */
+  :root {
+    --bg: #f6f5f1; --panel: #ffffff; --ink: #1d2327; --muted: #67707a; --line: #dedbd2;
+    --accent: #0f6e63; --accent-soft: #e2f0ed; --warn: #a14b12; --err: #b3261e;
+    --mono: "IBM Plex Mono", ui-monospace, monospace; --sans: "IBM Plex Sans", system-ui, sans-serif;
+  }
+  /* ---- page layout */
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.45 var(--sans); }
+  /* the whole window: search panel on the left (scrolls on its own), results fill the rest */
+  main { display: grid; grid-template-columns: minmax(360px, 540px) minmax(0, 1fr); gap: 20px; padding: 16px 20px; align-items: start; min-height: 100vh; }
+  main > .side { position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow-y: auto; }
+  @media (max-width: 980px) { main { grid-template-columns: 1fr; padding: 12px; } main > .side { position: static; max-height: none; } }
+  /* ---- header: title, version, status and the How to use link */
+  .brand { display: flex; align-items: flex-start; gap: 12px; margin: -2px 0 14px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+  .brand > div { flex: 1; min-width: 0; }
+  .brand h1 { font-size: 19px; margin: 0; font-weight: 600; letter-spacing: -0.01em; }
+  .brand h1 .ver { font: 500 11px var(--mono); color: var(--muted); vertical-align: middle; }
+  #collection { font-size: 14px; font-weight: 600; color: var(--accent); margin-top: 3px; overflow-wrap: anywhere; }
+  #collection[hidden] { display: none; }
+  #status { font: 12px var(--mono); color: var(--muted); margin-top: 3px; }
+  .helplink { font: 500 13px var(--sans); color: var(--accent); text-decoration: none; border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; white-space: nowrap; }
+  .helplink:hover { background: var(--accent-soft); border-color: var(--accent); }
+  /* ---- search panel: tabs, inputs and buttons */
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 18px; }
+  .tabs { display: flex; gap: 4px; background: var(--bg); padding: 4px; border-radius: 8px; margin-bottom: 16px; }
+  .tabs button { flex: 1; border: 0; background: transparent; padding: 8px 6px; border-radius: 6px; font: 500 13px var(--sans); color: var(--muted); cursor: pointer; }
+  .tabs button.active { background: var(--panel); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+  label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; margin: 14px 0 6px; }
+  input[type=text], textarea, select { width: 100%; font: 14px var(--mono); padding: 9px 10px; border: 1px solid var(--line); border-radius: 6px; background: #fff; color: var(--ink); }
+  textarea { resize: vertical; min-height: 64px; }
+  input:focus, textarea:focus, select:focus { outline: 2px solid var(--accent-soft); border-color: var(--accent); }
+  #jsme_container { border: 1px solid var(--line); border-radius: 6px; overflow: hidden; min-height: 300px; display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 13px; }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .row > * { flex: 1; }
+  .check { display: flex; align-items: center; gap: 8px; font-size: 14px; margin-top: 12px; color: var(--ink); text-transform: none; letter-spacing: 0; font-weight: 400; }
+  .check input { width: auto; }
+  .anarow { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
+  .anarow .check { margin-top: 0; }
+  .anarow select { width: auto; padding: 4px 6px; font: 13px var(--sans); }
+  .anarow .anaper { font-size: 14px; color: var(--muted); }
+  .anarow:not(.on) select, .anarow:not(.on) .anaper { opacity: .45; }
+  .anathr { margin-top: 8px; }
+  .anathr:not(.on) { opacity: .45; }
+  .anathr label { margin-top: 0; }
+  input[type=range] { width: 100%; accent-color: var(--accent); }
+  .btn { border: 1px solid var(--line); background: var(--panel); color: var(--ink); padding: 8px 14px; border-radius: 6px; font: 500 13px var(--sans); cursor: pointer; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; width: 100%; padding: 11px; font-size: 14px; margin-top: 16px; }
+  .btn:disabled { opacity: .6; cursor: progress; }
+  .hint { font-size: 12px; color: var(--muted); margin-top: 6px; }
+  .mode-only { display: none; }
+  /* ---- results header: summary, buttons and the common-substructure controls */
+  #results-head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 14px; flex-wrap: wrap; }
+  #results-head h2 { margin: 0; font-size: 16px; }
+  #summary { font: 12px var(--mono); color: var(--muted); }
+  #export, #notFound { display: none; }
+  .head-btns { margin-left: auto; display: flex; flex-wrap: wrap; gap: 8px; }
+  #mcsCtl { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; order: 3; flex-basis: 100%; }
+  .head-btns { order: 2; }
+  #results-head { align-items: center; row-gap: 8px; }
+  #mcsCtl[hidden] { display: none; }
+  #clusterCtl { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; order: 4; flex-basis: 100%; }
+  #clusterCtl[hidden] { display: none; }
+  #clusterCtl select { width: auto; padding: 4px 6px; font: 12px var(--sans); }
+  #clusterCtl:not(.on) select, #clusterCtl:not(.on) .mcs-opt { opacity: .45; pointer-events: none; }
+  #clInfo { font: 12px var(--mono); color: var(--muted); }
+  #mcsCtl select { width: auto; padding: 4px 6px; font: 12px var(--sans); }
+  .mcs-switch, .mcs-opt { display: flex; align-items: center; gap: 6px; font-size: 13px; cursor: pointer; margin: 0; text-transform: none; letter-spacing: 0; color: var(--ink); font-weight: 500; }
+  .mcs-opt { font-weight: 400; color: var(--muted); }
+  .mcs-switch input, .mcs-opt input { width: auto; accent-color: var(--accent); }
+  #mcsCtl:not(.on) select, #mcsCtl:not(.on) .mcs-opt { opacity: .45; pointer-events: none; }
+  #mcsBar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; background: #e3f3ef; border: 1px solid #a9d9cd; color: #134e45; padding: 8px 12px; border-radius: 8px; margin: -4px 0 14px; font-size: 13px; }
+  #mcsBar[hidden] { display: none; }
+  #mcsBar.warn { background: #fdf3e7; border-color: #ecd0a9; color: var(--warn); }
+  #mcsBar code { font: 11px var(--mono); background: rgba(255,255,255,.6); padding: 2px 6px; border-radius: 4px; max-width: 360px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: inline-block; vertical-align: middle; }
+  #mcsBar .btn { padding: 4px 10px; font-size: 12px; }
+  #mcsBar .grow { flex: 1; }
+  .nomcs { font: 11px var(--sans); color: var(--warn); background: #fdf3e7; padding: 1px 7px; border-radius: 8px; white-space: nowrap; }
+  /* ---- messages */
+  #msg { padding: 10px 12px; border-radius: 6px; margin-bottom: 14px; display: none; font-size: 14px; }
+  #msg.err { display: block; background: #fbe9e7; color: var(--err); }
+  #msg.info { display: block; background: #fdf3e7; color: var(--warn); }
+  /* ---- result cards */
+  #grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px; align-items: start; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; display: flex; flex-direction: column; }
+  .card .pic { background: #fff; display: flex; justify-content: center; border-bottom: 1px solid var(--line); cursor: pointer; }
+  .card .pic .wait { width: 100%; height: 180px; background: linear-gradient(90deg, #fbfbf9, #f3f2ec, #fbfbf9); }
+  .card .pic svg { max-width: 100%; height: auto; }
+  .card .pic, .card .head { cursor: pointer; user-select: none; }
+  .card .pic:hover { background: #fbfbf9; }
+  .card .head { display: flex; align-items: center; gap: 8px; padding: 8px 12px; }
+  .card .head .cid { flex: 1; min-width: 0; }
+  .card .chev { color: var(--muted); font-size: 12px; transition: transform .15s; }
+  .card.open .chev { transform: rotate(90deg); }
+  .card .details { display: none; padding: 0 12px 12px; font-size: 13px; border-top: 1px dashed var(--line); padding-top: 8px; }
+  .card.open .details { display: block; }
+  #expandAll { display: none; }
+  /* ---- common core, R positions and pharmacophore */
+  #corePanel { margin-top: 22px; padding-top: 4px; border-top: 1px solid var(--line); }
+  #corePanel[hidden] { display: none; }
+  #coreSvg svg { width: 100%; height: auto; display: block; }
+  #coreLegend { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  #coreLegend span { font: 12px var(--mono); background: var(--accent-soft); color: var(--accent); border-radius: 10px; padding: 2px 8px; }
+  #coreLegend b { font-weight: 600; }
+  .pharm-ctl { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 6px; }
+  .pharm-ctl select { width: auto; padding: 4px 6px; font: 12px var(--sans); }
+  .pharm-ctl:has(#pharmOn:not(:checked)) select { opacity: .45; pointer-events: none; }
+  #pharmLegend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--muted); margin-top: 4px; }
+  #pharmLegend span { display: inline-flex; align-items: center; gap: 5px; }
+  #pharmLegend i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+  #pharmLegend i.ring { background: none !important; border: 2px dashed; width: 8px; height: 8px; }
+  #pharmTable table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 10px; }
+  #pharmTable th, #pharmTable td { text-align: left; padding: 4px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  #pharmTable th { font-size: 11px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+  #pharmTable td:first-child { font: 600 12px var(--mono); color: var(--accent); white-space: nowrap; }
+  #pharmTable .f { display: inline-flex; align-items: center; gap: 4px; margin: 1px 10px 1px 0; white-space: nowrap; }
+  #pharmTable .f i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+  #pharmTable .none { color: var(--muted); }
+  #coreSvg .pharm circle { pointer-events: all; cursor: help; }
+  /* ---- card contents: ID, score, SMILES, data */
+  .card .cid { font: 600 14px var(--mono); word-break: break-all; }
+  .score { font: 500 12px var(--mono); background: var(--accent-soft); color: var(--accent); padding: 2px 7px; border-radius: 10px; white-space: nowrap; }
+  .smi { font: 11px var(--mono); color: var(--muted); word-break: break-all; margin: 6px 0; cursor: copy; }
+  .kv { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; font-size: 12px; }
+  .kv dt { color: var(--muted); } .kv dd { margin: 0; word-break: break-word; }
+  .card .actions { display: flex; gap: 6px; margin-top: 8px; }
+  .card .actions button { font-size: 11px; padding: 4px 8px; }
+  .empty { color: var(--muted); padding: 40px 0; text-align: center; }
+  /* ---- clusters: a header line per cluster, a tag on each card, the representative outlined */
+  .clhead, .qhead { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; font-size: 13px; color: var(--muted);
+            border-bottom: 1px solid var(--line); padding: 8px 2px 4px; }
+  .clhead b, .qhead b { color: var(--ink); font-weight: 600; }
+  #grid.clustered .qhead { display: none; }
+  .clhead code { font: 12px var(--mono); color: var(--accent); }
+  .card { position: relative; }
+  .cltag { position: absolute; top: 8px; left: 8px; z-index: 1; font: 600 11px var(--mono); color: var(--muted); background: var(--panel);
+           border: 1px solid var(--line); padding: 1px 7px; border-radius: 9px; pointer-events: none; }
+  .cltag.rep { color: #fff; background: var(--accent); border-color: var(--accent); }
+  .card.rep { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+  #grid.reps-only .card:not(.rep), #grid.reps-only .clhead { display: none; }
+  /* ---- Advanced options (filters) */
+  details.filters { margin-top: 14px; border: 1px solid var(--line); border-radius: 8px; background: #fbfbf9; }
+  details.filters > summary { list-style: none; cursor: pointer; padding: 10px 14px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; border-radius: 8px; }
+  details.filters > summary::-webkit-details-marker { display: none; }
+  details.filters > summary::before { content: "\25B8"; color: var(--muted); font-size: 12px; transition: transform .15s; }
+  details.filters[open] > summary::before { transform: rotate(90deg); }
+  details.filters > summary:hover { background: #f3f2ec; }
+  details.filters > summary h3 { margin: 0; font-size: 14px; font-weight: 600; }
+  details.filters .fsub { flex-basis: 100%; font-size: 12px; color: var(--muted); margin: 0 0 0 20px; }
+  details.filters > .fbody { padding: 0 14px 14px; }
+  #fCount { font-size: 12px; background: var(--accent); color: #fff; border-radius: 10px; padding: 1px 8px; font-weight: 500; margin-left: 4px; }
+  #fCount:empty { display: none; }
+  .fgrid { display: grid; grid-template-columns: max-content 1fr; gap: 8px 12px; align-items: center; margin: 6px 0 10px; }
+  .fgrid > label { margin: 0; text-transform: none; letter-spacing: 0; font-size: 13px; color: var(--ink); font-weight: 500; }
+  .fgrid select, .franges input { padding: 5px 8px; font: 13px var(--sans); }
+  .frow { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .frow select { width: auto; }
+  .inline-check { margin: 0 !important; font-size: 12px !important; color: var(--muted) !important; }
+  table.franges { width: 100%; border-collapse: collapse; margin: 4px 0 8px; }
+  .rule { padding: 8px 0; border-bottom: 1px dashed var(--line); }
+  .rule .rname { margin: 0; text-transform: none; letter-spacing: 0; font-size: 13px; color: var(--ink); font-weight: 500; min-width: 78px; }
+  .rule .frow select { padding: 5px 8px; font: 13px var(--sans); }
+  .rule .allow { font-size: 12.5px; color: var(--muted); display: inline-flex; align-items: center; gap: 5px; }
+  .rule .allow select { padding: 3px 6px !important; }
+  .crit { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 6px 0 0 2px; }
+  .crit label { display: inline-flex; align-items: center; gap: 5px; margin: 0; font: 12.5px var(--mono); color: var(--ink); text-transform: none; letter-spacing: 0; font-weight: 400; cursor: pointer; }
+  .crit input { width: auto; accent-color: var(--accent); margin: 0; }
+  .rule.off .crit, .rule.off .allow { opacity: .45; pointer-events: none; }
+  #fLibs, #fStor { margin: 4px 0 12px; padding-bottom: 10px; border-bottom: 1px dashed var(--line); }
+  .storitem { display: flex; align-items: center; gap: 7px; margin: 0; padding: 3px 0; font-size: 13px; font-weight: 400;
+              text-transform: none; letter-spacing: 0; color: var(--ink); cursor: pointer; }
+  .storitem input { width: auto; accent-color: var(--accent); margin: 0; }
+  .storitem .stor { width: 20px; height: 20px; }
+  .storitem .n { margin-left: auto; font: 11px var(--mono); color: var(--muted); }
+  .flibhead { display: flex; justify-content: space-between; align-items: baseline; font-size: 13px; font-weight: 500; margin-bottom: 4px; }
+  .flibhead .hint { margin: 0; }
+  #fLibList { max-height: 260px; overflow-y: auto; }
+  .libgroup { margin: 6px 0 2px; }
+  .libgroup > label, .libitem { display: flex; align-items: center; gap: 7px; margin: 0; text-transform: none; letter-spacing: 0; color: var(--ink); cursor: pointer; }
+  .libgroup > label { font-size: 13px; font-weight: 600; }
+  .libitem { font-size: 13px; font-weight: 400; padding: 2px 0 2px 22px; }
+  .libitem .n, .libgroup > label .n { margin-left: auto; font: 11px var(--mono); color: var(--muted); }
+  .libgroup input, .libitem input { width: auto; accent-color: var(--accent); }
+  table.franges th { font-size: 11px; color: var(--muted); font-weight: 600; text-align: left; padding: 0 4px 2px; }
+  table.franges td { padding: 2px 4px; font-size: 13px; }
+  table.franges td:first-child { white-space: nowrap; padding-right: 10px; }
+  table.franges input { width: 100%; min-width: 0; border: 1px solid var(--line); border-radius: 6px; background: #fff; color: var(--ink); font: 13px var(--mono); }
+  table.franges input:focus { outline: 2px solid var(--accent-soft); border-color: var(--accent); }
+  /* storage classes: one icon per class, explained on hover (see storage.py) */
+  .stors { display: inline-flex; gap: 3px; flex: 0 0 auto; }
+  .stor { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 6px;
+          background: #fff; border: 1px solid var(--line); cursor: help; outline: none; }
+  .stor:hover, .stor:focus-visible { border-color: currentColor; box-shadow: 0 0 0 2px var(--accent-soft); }
+  .stor svg, .stor img { width: 16px; height: 16px; display: block; pointer-events: none; }
+  .stor.plate { color: #0f6e63; } .stor.tube { color: #b45309; } .stor.vial { color: #64748b; }
+  #tip { position: fixed; z-index: 1000; max-width: 290px; background: #1d2327; color: #f4f4f2; font: 12.5px/1.45 var(--sans);
+         padding: 8px 11px; border-radius: 7px; pointer-events: none; box-shadow: 0 6px 18px rgba(0,0,0,.18); }
+  #tip b { display: block; font-weight: 600; margin-bottom: 3px; color: #fff; }
+  #tip[hidden] { display: none; }
+  /* ---- PAINS / Covalent badges and the property list in the card details */
+  .badge { font: 600 10px var(--sans); padding: 2px 6px; border-radius: 8px; white-space: nowrap; letter-spacing: .02em; }
+  .badge.pains { background: #fdf0e1; color: #9a4d0b; border: 1px solid #f0cfa5; }
+  .badge.cov { background: #fde8e8; color: #9b1c1c; border: 1px solid #f3b8b8; }
+  .props { display: grid; grid-template-columns: auto 1fr auto 1fr; gap: 2px 8px; font-size: 12px; margin: 6px 0; }
+  .props dt { color: var(--muted); } .props dd { margin: 0; font-family: var(--mono); font-size: 11.5px; }
+  .flagtext { font-size: 12px; margin: 4px 0; } .flagtext b { font-weight: 600; }
+  #status.bad { color: var(--err); }
+</style>
+</head>
+<body>
+<!-- Search panel on the left, results on the right -->
+<main>
+  <section class="panel side">
+        <!-- title, version, data size and the How to use link -->
+    <div class="brand">
+      <div><h1 id="appTitle">Compound Explorer</h1><div id="collection" hidden></div><div id="status">connecting...</div></div>
+      <a class="helplink" href="help" target="_blank" rel="noopener" title="What each search and option does (opens in a new tab)">How to use</a>
+    </div>
+        <!-- search type tabs -->
+    <div class="tabs" role="tablist">
+      <button data-mode="id" class="active">ID</button>
+      <button data-mode="exact">Exact</button>
+      <button data-mode="similarity">Similarity</button>
+      <button data-mode="substructure">Substructure</button>
+      <button data-mode="properties" title="Find compounds by the filters alone">Properties</button>
+    </div>
+
+        <!-- inputs of each search type (shown by setMode) -->
+    <div class="mode-only" data-for="id">
+      <label for="idq">Compound ID(s)</label>
+      <textarea id="idq" placeholder="One or more IDs, separated by commas or new lines"></textarea>
+      <label class="check"><input type="checkbox" id="partial"> Prefix match (first ID only)</label>
+      <div class="anarow">
+        <label class="check" title="Also show, for each compound found, the most similar compounds in the collection (Tanimoto on Morgan fingerprints)"><input type="checkbox" id="anaOn"> Closest analogues</label>
+        <select id="anaK" title="The most analogues to show for each compound">
+          <option value="1">up to 1</option><option value="3">up to 3</option><option value="5" selected>up to 5</option><option value="10">up to 10</option><option value="20">up to 20</option><option value="50">up to 50</option>
+        </select>
+        <span class="anaper">per ID</span>
+      </div>
+      <div class="anathr">
+        <label for="anaThr">Lowest Tanimoto similarity: <span id="anaThrv">0.00</span></label>
+        <input type="range" id="anaThr" min="0" max="1" step="0.01" value="0" title="Analogues less similar than this to their compound are left out (0: no limit)">
+      </div>
+    </div>
+
+    <div class="mode-only" data-for="exact similarity substructure">
+      <label>Draw a structure</label>
+      <div id="jsme_container">Loading structure editor...</div>
+      <label for="smiles">...or paste SMILES / SMARTS / InChI / molfile</label>
+      <textarea id="smiles" placeholder="e.g. c1ccc2c(c1)cc[nH]2"></textarea>
+      <div class="row" style="margin-top:8px">
+        <button class="btn" id="toEditor" style="flex:0 0 auto">Load into editor</button>
+        <button class="btn" id="clear" style="flex:0 0 auto">Clear</button>
+      </div>
+    </div>
+
+    <div class="mode-only" data-for="exact">
+      <label class="check"><input type="checkbox" id="ignoreStereo"> Ignore stereochemistry</label>
+      <p class="hint">Matches on standard InChIKey, so tautomers and drawing conventions that InChI normalises are treated as identical.</p>
+    </div>
+
+    <div class="mode-only" data-for="similarity">
+      <label for="thr">Tanimoto threshold: <span id="thrv">0.70</span></label>
+      <input type="range" id="thr" min="0.1" max="1" step="0.01" value="0.7">
+    </div>
+
+    <div class="mode-only" data-for="substructure">
+      <label for="qfmt">Query type</label>
+      <select id="qfmt">
+        <option value="auto">Auto (drawing / SMILES)</option>
+        <option value="smarts">SMARTS (pattern)</option>
+      </select>
+      <label class="check"><input type="checkbox" id="chiral"> Respect chirality</label>
+    </div>
+
+    <div class="mode-only" data-for="properties">
+      <p class="hint" style="margin-top:4px">Lists every compound that passes the filters under Advanced options, without a structure query.</p>
+    </div>
+
+
+        <!-- result limit and the Search button -->
+    <label for="limit">Max results</label>
+    <select id="limit"><option>50</option><option selected>100</option><option>250</option><option>500</option><option>1000</option><option>2500</option><option>5000</option></select>
+
+    <button class="btn primary" id="go">Search</button>
+
+        <!-- Advanced options: the filters, for every search type -->
+    <details id="filters" class="filters">
+      <summary><h3>Advanced options</h3><span id="fCount" title="filters in use"></span>
+        <span class="fsub">Filters for any search: library, availability, Rule of 5 / 3, properties, PAINS, covalent groups</span></summary>
+      <div class="fbody">
+      <div id="fLibs" hidden>
+        <div class="flibhead"><span>Libraries</span><span class="hint">compounds in any ticked library</span></div>
+        <div id="fLibList"></div>
+      </div>
+      <div id="fStor" hidden>
+        <div class="flibhead"><span>Availability</span><span class="hint">compounds stored in any ticked way</span></div>
+        <div id="fStorList"></div>
+      </div>
+      <div class="rule" id="rule-ro5">
+        <div class="frow">
+          <label for="fRo5" class="rname" title="Lipinski 1997: compounds violating more than one criterion are likely to be poorly absorbed">Rule of 5</label>
+          <select id="fRo5"><option value="any">any</option><option value="pass">passes</option><option value="fail">fails</option></select>
+          <span class="allow">allowing <select id="fRo5v" title="How many of the ticked criteria a compound may violate and still pass. Lipinski: 1."></select> violation(s)</span>
+        </div>
+        <div class="crit" id="fRo5c"></div>
+      </div>
+      <div class="rule" id="rule-ro3">
+        <div class="frow">
+          <label for="fRo3" class="rname" title="Congreve 2003, for fragments. Rotatable bonds and TPSA are the additional criteria in the same paper.">Rule of 3</label>
+          <select id="fRo3"><option value="any">any</option><option value="pass">passes</option><option value="fail">fails</option></select>
+          <span class="allow">allowing <select id="fRo3v" title="How many of the ticked criteria a compound may violate and still pass."></select> violation(s)</span>
+        </div>
+        <div class="crit" id="fRo3c"></div>
+      </div>
+      <p class="hint" style="margin:-2px 0 8px">Untick a criterion to ignore it. H-bond donors / acceptors: NH + OH / N + O for the Rule of 5 (Lipinski's counting), functional groups for the Rule of 3.</p>
+      <table class="franges"><thead><tr><th></th><th>min</th><th>max</th></tr></thead><tbody id="fRanges"></tbody></table>
+      <div class="fgrid">
+        <label for="fCov" title="Electrophilic groups that can bind a protein covalently (acrylamides, chloroacetamides, epoxides, boronic acids, sulfonyl fluorides, ...)">Covalent groups</label>
+        <select id="fCov"><option value="any">any</option><option value="exclude">exclude</option><option value="only">only with</option></select>
+        <label for="fPains" title="Pan-assay interference compounds: RDKit's PAINS A, B and C patterns">PAINS</label>
+        <select id="fPains"><option value="any">any</option><option value="exclude">exclude</option><option value="only">only PAINS</option></select>
+      </div>
+      <button class="btn" id="fReset" type="button">Clear filters</button>
+      <p class="hint">Calculated on the parent structure (largest fragment): counter-ions and solvents are ignored. cLogP: Wildman-Crippen.</p>
+      </div>
+    </details>
+
+        <!-- common core of the results, with R positions and pharmacophore (shown with Common substructure) -->
+    <div id="corePanel" hidden>
+      <label>Common core of the results</label>
+      <div class="pharm-ctl">
+        <label class="mcs-switch" title="Show where pharmacophore features occur in these compounds: on the core itself and in the substituents at each R position"><input type="checkbox" id="pharmOn" checked> Pharmacophore</label>
+        <select id="pharmThr" title="Only show features found in at least this share of the compounds (core) or of the substituents at a position (R groups)">
+          <option value="0.1">features in &ge; 10%</option><option value="0.25" selected>features in &ge; 25%</option>
+          <option value="0.5">features in &ge; 50%</option><option value="0.75">features in &ge; 75%</option>
+        </select>
+      </div>
+      <div id="coreSvg"></div>
+      <div id="pharmLegend"></div>
+      <div id="coreLegend"></div>
+      <div id="pharmTable"></div>
+      <p class="hint" id="coreNote"></p>
+    </div>
+  </section>
+
+    <!-- results: summary, buttons, messages and the result cards -->
+  <section class="results">
+    <div id="results-head"><h2>Results</h2><span id="summary"></span>
+      <div id="mcsCtl" hidden>
+        <label class="mcs-switch" title="Find the maximum common substructure of these results, highlight it, and draw every compound in the same orientation"><input type="checkbox" id="mcsOn"> Common substructure</label>
+        <select id="mcsThr" title="Share of the compounds that must contain the common substructure. Lower it if one or two odd compounds make it too small.">
+          <option value="1">in all compounds</option><option value="0.9">in &ge; 90%</option><option value="0.75">in &ge; 75%</option><option value="0.5">in &ge; 50%</option>
+        </select>
+        <label class="mcs-opt" title="Ring atoms only match ring atoms, and rings are never split. Untick to also allow partial rings and chains."><input type="checkbox" id="mcsRings" checked> whole rings</label>
+      </div>
+      <div id="clusterCtl" hidden>
+        <label class="mcs-switch" title="Group the results into clusters of similar compounds (Taylor-Butina on Morgan fingerprints); each cluster's centre is its representative"><input type="checkbox" id="clOn"> Cluster</label>
+        <select id="clThr" title="How similar two compounds must be (Tanimoto on Morgan fingerprints) to be neighbours. Higher: more and tighter clusters.">
+          <option value="0.4">similarity &ge; 0.4</option><option value="0.5">similarity &ge; 0.5</option><option value="0.6" selected>similarity &ge; 0.6</option><option value="0.7">similarity &ge; 0.7</option><option value="0.8">similarity &ge; 0.8</option>
+        </select>
+        <label class="mcs-opt" title="Show only the representative of each cluster"><input type="checkbox" id="clReps"> representatives only</label>
+        <span id="clInfo"></span>
+      </div>
+      <div class="head-btns">
+        <button class="btn" id="expandAll" title="Show or hide the details of every compound">Expand all</button>
+        <button class="btn" id="export">Export CSV</button>
+        <button class="btn" id="notFound" title="Download the IDs of this ID search that are not in the collection, one per line">Download not found</button>
+        <button class="btn" id="saveSearch" title="Save the search panel (query, settings and filters) as a small file, to run it again later or send it to a colleague">Save search</button>
+        <button class="btn" id="loadSearch" title="Load a search saved with Save search, and run it">Load search</button>
+        <input type="file" id="loadFile" accept=".json,application/json" hidden>
+      </div></div>
+    <div id="mcsBar" hidden></div>
+    <div id="msg"></div>
+    <div id="grid"><div class="empty">Run a search to see compounds here.</div></div>
+  </section>
+</main>
+
+<script>
+// ---- page state and helpers
+// mode: the selected search type; lastHits: the shown results; appVersion: from /api/status (saved with a search);
+// lastNotFound: the IDs of the last ID search that are not in the collection
+const TOOL_NAME = "Compound Explorer";
+let mode = "id", lastHits = [], appVersion = "", lastNotFound = [];
+let drawQuery = null;  // the substructure query of the shown results, to highlight it in lazily drawn structures
+// Not called "jsme": the editor's loader defines a global with that name, and a clash stops it loading.
+let editor = null;
+// Shorthand for document.querySelector.
+const $ = s => document.querySelector(s);
+
+// ---- search type tabs
+// Switch the search type: show its inputs, open the filters for a Properties search, and create the editor if needed.
+function setMode(m) {
+  mode = m;
+  document.querySelectorAll(".tabs button").forEach(b => b.classList.toggle("active", b.dataset.mode === m));
+  document.querySelectorAll(".mode-only").forEach(el => el.style.display = el.dataset.for.split(" ").includes(m) ? "block" : "none");
+  if (m === "properties") $("#filters").open = true;  // the filters are the whole query there
+  ensureEditor();
+}
+document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => setMode(b.dataset.mode));
+setMode("id");
+
+// Closest analogues: grey out the number per ID while the option is off.
+// Also show the lowest similarity next to its slider.
+const syncAna = () => {
+  $(".anarow").classList.toggle("on", $("#anaOn").checked);
+  $(".anathr").classList.toggle("on", $("#anaOn").checked);
+  $("#anaThrv").textContent = (+$("#anaThr").value).toFixed(2);
+};
+$("#anaOn").addEventListener("change", syncAna);
+$("#anaThr").addEventListener("input", syncAna);
+
+// Show the similarity threshold next to its slider.
+$("#thr").oninput = e => $("#thrv").textContent = (+e.target.value).toFixed(2);
+
+// ---- JSME structure editor (bundled with the app in static/jsme; text input works without it)
+var jsmeLoaded = false;  // var, not let: setMode() runs ensureEditor() before this line executes
+const EDITOR_FAILED = "The structure editor could not be loaded. You can still paste SMILES, SMARTS, InChI or a molfile below.";
+// Called by the JSME loader once the editor's code is ready.
+window.jsmeOnLoad = function () { jsmeLoaded = true; ensureEditor(); };
+
+// Create the structure editor in its panel (once); anything already typed in the text box is loaded into it.
+// Only once its panel is visible: built inside a hidden panel it gets zero width.
+function ensureEditor() {
+  const box = $("#jsme_container");
+  if (editor || !jsmeLoaded || box.offsetParent === null) return;
+  const w = Math.max(280, box.clientWidth - 2);
+  box.textContent = "";
+  try {
+    editor = new JSApplet.JSME("jsme_container", w + "px", "320px", { options: "query,hydrogens,fullScreenIcon" });
+    editor.setAfterStructureModifiedCallback(() => {
+      const smi = editor.smiles();
+      if (smi) $("#smiles").value = smi;
+    });
+    const pending = $("#smiles").value.trim();
+    if (pending) editor.readGenericMolecularInput(pending);
+  } catch (e) {
+    console.error(e);
+    box.textContent = EDITOR_FAILED;
+  }
+}
+// Keep the editor as wide as its panel.
+window.addEventListener("resize", () => {
+  const box = $("#jsme_container");
+  if (editor && box.offsetParent !== null) editor.setSize(Math.max(280, box.clientWidth - 2) + "px", "320px");
+});
+// Load the bundled JSME editor's script (static/jsme), and say so if it can't be loaded.
+(function loadJsme() {
+  const s = document.createElement("script");
+  s.src = "static/jsme/jsme.nocache.js";
+  s.onerror = () => $("#jsme_container").textContent = EDITOR_FAILED;
+  document.head.appendChild(s);
+  // Never leave "Loading..." up forever (e.g. a browser extension blocking scripts).
+  setTimeout(() => { if (!jsmeLoaded) $("#jsme_container").textContent = EDITOR_FAILED; }, 20000);
+})();
+
+$("#toEditor").onclick = async () => {
+  const v = $("#smiles").value.trim();
+  if (!v || !editor) return;
+  try { editor.readGenericMolecularInput(v); } catch (e) { showMsg("err", "Editor could not read that input."); }
+};
+$("#clear").onclick = () => { $("#smiles").value = ""; if (editor) editor.reset(); };
+
+// ---- status
+let firstStatus = true, statusTimer = null;
+// Ask the server for its state: show the title, version and data size (or build progress, or the error),
+// and set up the filters this data supports (libraries, availability, which net charge). Repeats while building.
+async function refreshStatus() {
+  const el = $("#status");
+  try {
+    const s = await (await fetch("api/status")).json();
+    if (firstStatus) {
+      // the tool keeps its name; the collection's own title (--title of the build), if it has one, goes below it
+      const own = s.title && s.title !== TOOL_NAME ? s.title : "";
+      document.title = own ? `${TOOL_NAME} - ${own}` : TOOL_NAME;
+      $("#appTitle").textContent = TOOL_NAME;
+      $("#collection").textContent = own; $("#collection").hidden = !own;
+      appVersion = s.version;
+      $("#appTitle").insertAdjacentHTML("beforeend", ` <span class="ver" title="app version">v${esc(s.version)}</span>`);
+    }
+    el.classList.toggle("bad", !s.ready && !s.building);
+    if (s.ready) { showLibraries(s.libraries); storageDefs = s.storage || []; showStorageFilter(storageDefs); renderRanges(s.charge_ph74 != null ? "ph74" : "formal"); }
+    if (s.ready && !s.building) {
+      el.textContent = `${s.structures.toLocaleString()} structures \u00b7 ${s.fingerprint}`;
+    } else if (s.building) {
+      const bp = s.build_progress;
+      el.textContent = bp
+        ? `building the search index: ${Math.floor(100 * bp[0] / bp[1])}% (${bp[0].toLocaleString()} of ${bp[1].toLocaleString()} compounds, ${s.build_workers} core${s.build_workers > 1 ? "s" : ""})`
+        : "building the search index... (loading the data)";
+    } else if (s.error === "no data found") {
+      el.textContent = "no data yet: build it with  python -m chemsearch.build";
+    } else {
+      el.textContent = "search not available" + (s.error ? `: ${s.error}` : "");
+    }
+    clearTimeout(statusTimer);
+    if (s.building) statusTimer = setTimeout(refreshStatus, 2000);
+    firstStatus = false;
+    return s;
+  } catch { el.textContent = "server unreachable"; el.classList.add("bad"); }
+}
+refreshStatus();
+
+// ---- search
+// Show a message above the results: kind "err" or "info"; empty text hides it.
+function showMsg(kind, text) { const m = $("#msg"); m.className = kind; m.textContent = text; if (!text) m.className = ""; }
+
+// Search button, and Enter in the ID box (Shift+Enter adds a line).
+$("#go").onclick = runSearch;
+$("#idq").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); runSearch(); } });
+
+// Run the search set up in the search panel (with the filters, if any) and show the results.
+async function runSearch() {
+  showMsg("", "");
+  const limit = +$("#limit").value;
+  let url, opts;
+  let nextDrawQuery = null;
+  if (mode === "id") {
+    const q = $("#idq").value.trim();
+    if (!q) return showMsg("err", "Enter at least one ID.");
+    // POST with the IDs in the body: long ID lists don't fit in a web address (proxies cut those off)
+    url = "api/search/id";
+    const body = { q, partial: $("#partial").checked, limit };
+    if ($("#anaOn").checked) { body.analogues = +$("#anaK").value; body.analogue_threshold = +$("#anaThr").value; }
+    if (filtersActive()) body.filters = readFilters();
+    opts = { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
+  } else if (mode === "properties") {
+    if (!filtersActive()) { $("#filters").open = true; $("#filters").scrollIntoView({ behavior: "smooth", block: "center" }); return showMsg("err", "Set at least one filter (under Advanced options)."); }
+    url = "api/search/properties";
+    opts = { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ filters: readFilters(), limit }) };
+  } else {
+    let structure = $("#smiles").value.trim();
+    if (editor && mode === "substructure" && $("#qfmt").value === "auto") {
+      // Use the molfile for drawn queries so query atoms/bonds from the editor are kept.
+      const mb = editor.molFile();
+      if (mb && editor.smiles() === structure) structure = mb;
+    }
+    if (!structure) return showMsg("err", "Draw a structure or paste one.");
+    const body = { structure, limit, format: mode === "substructure" ? $("#qfmt").value : "auto" };
+    if (mode === "exact") body.ignore_stereo = $("#ignoreStereo").checked;
+    if (mode === "similarity") body.threshold = +$("#thr").value;
+    if (mode === "substructure") { body.use_chirality = $("#chiral").checked; nextDrawQuery = { query: structure, format: body.format }; }
+    if (filtersActive()) body.filters = readFilters();
+    url = `api/search/${mode}`;
+    opts = { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
+  }
+  const go = $("#go"); go.disabled = true; go.textContent = "Searching...";
+  try {
+    const r = await fetch(url, opts);
+    const data = await r.json();
+    if (!r.ok) throw new Error(typeof data.detail === "string" ? data.detail : JSON.stringify(data.detail));
+    drawQuery = nextDrawQuery;
+    render(data);
+  } catch (e) { showMsg("err", e.message); }
+  go.disabled = false; go.textContent = "Search";
+}
+
+// ---- property filters
+// The min/max range filters: [field, label, step of the number box, optional explanation].
+const RANGES = [
+  ["heavy_atoms", "Heavy atoms", 1], ["mw", "Molecular weight", 1], ["logp", "cLogP", 0.1],
+  ["arom_rings", "Aromatic rings", 1], ["aliph_rings", "Aliphatic rings", 1],
+  ["fsp3", "Fraction Csp3", 0.05],
+];
+// The net-charge row depends on the data: the predicted charge at pH 7.4 when it was provided at build time,
+// otherwise the formal charge of the structure as stored.
+const CHARGE_RANGE = {
+  formal: ["charge", "Net charge (formal, as stored)", 1,
+    "The formal charge of the structure as it is stored (its largest fragment, without counter-ions), not the charge at physiological pH: a carboxylic acid drawn as COOH counts 0, the same acid stored as a carboxylate -1."],
+  ph74: ["charge_ph74", "Predicted net charge at pH 7.4", 1,
+    "The net charge of the compound's major species at pH 7.4, predicted with ChemAxon's cxcalc. Compounds without a prediction don't pass this filter."],
+};
+let chargeMode = null;
+// Build the range filter rows. mode "ph74" or "formal" picks the net-charge row; typed values are kept.
+function renderRanges(mode) {
+  if (mode === chargeMode) return;
+  chargeMode = mode;
+  const keep = {};  // keep what was typed in the other rows
+  document.querySelectorAll("#fRanges input").forEach(inp => { if (inp.value !== "") keep[inp.dataset.f + inp.dataset.end] = inp.value; });
+  $("#fRanges").innerHTML = [...RANGES, CHARGE_RANGE[mode]].map(([f, label, step, tip]) => `<tr><td${tip ? ` title="${esc(tip)}"` : ""}>${label}</td>
+    <td><input type="number" step="${step}" data-f="${f}" data-end="0" aria-label="${label} minimum" value="${esc(keep[f + "0"] ?? "")}"></td>
+    <td><input type="number" step="${step}" data-f="${f}" data-end="1" aria-label="${label} maximum" value="${esc(keep[f + "1"] ?? "")}"></td></tr>`).join("");
+  $("#fRanges").querySelectorAll("input").forEach(el => el.addEventListener("input", updateFilterCount));
+}
+renderRanges("formal");
+
+// Library checkboxes, grouped by type, built from what the server reports
+let libsShown = "", storShown = "";
+// Availability filter: one box per storage class (icon, name, number of compounds), from /api/status.
+function showStorageFilter(defs) {
+  const key = JSON.stringify(defs || []);
+  if (key === storShown) return;
+  storShown = key;
+  $("#fStor").hidden = !(defs && defs.length);
+  $("#fStorList").innerHTML = (defs || []).map(d => `<label class="storitem"><input type="checkbox" data-stor="${esc(d.code)}">
+      <span class="stor ${esc(d.code)}" data-tip="${esc(d.code)}"><img src="${esc(d.icon_url)}" alt=""></span>
+      ${esc(storageLabel(d))}<span class="n" title="searchable compounds stored this way">${d.count.toLocaleString()}</span></label>`).join("");
+  $("#fStorList").querySelectorAll("input").forEach(c => c.addEventListener("change", updateFilterCount));
+  updateFilterCount();
+}
+// Library filter: a box per library, grouped by type (ticking a type ticks its libraries), from /api/status.
+function showLibraries(libs) {
+  const key = JSON.stringify(libs || []);
+  if (key === libsShown) return;
+  libsShown = key;
+  $("#fLibs").hidden = !(libs && libs.length);
+  if (!libs || !libs.length) { $("#fLibList").innerHTML = ""; updateFilterCount(); return; }
+  const types = [...new Set(libs.map(l => l.type))];
+  $("#fLibList").innerHTML = types.map((t, ti) => {
+    const items = libs.filter(l => l.type === t);
+    return `<div class="libgroup"><label><input type="checkbox" data-libtype="${ti}">${esc(t)}<span class="n">${items.length} lib.</span></label>
+      ${items.map(l => `<label class="libitem"><input type="checkbox" data-lib="${esc(l.name)}" data-type="${ti}">${esc(l.name)}<span class="n" title="searchable compounds in this library">${l.count.toLocaleString()}</span></label>`).join("")}</div>`;
+  }).join("");
+  // Ticking a type ticks all its libraries; the type box follows its libraries (all / some / none).
+  $("#fLibList").querySelectorAll("[data-libtype]").forEach(box => box.addEventListener("change", () => {
+    $("#fLibList").querySelectorAll(`[data-type="${box.dataset.libtype}"]`).forEach(c => c.checked = box.checked);
+    updateFilterCount();
+  }));
+  $("#fLibList").querySelectorAll("[data-lib]").forEach(c => c.addEventListener("change", () => { syncLibTypes(); updateFilterCount(); }));
+  updateFilterCount();
+}
+// Set each type box from its libraries: ticked if all are, half-ticked if some are.
+function syncLibTypes() {
+  $("#fLibList").querySelectorAll("[data-libtype]").forEach(box => {
+    const items = [...$("#fLibList").querySelectorAll(`[data-type="${box.dataset.libtype}"]`)];
+    const n = items.filter(c => c.checked).length;
+    box.checked = n === items.length; box.indeterminate = n > 0 && n < items.length;
+  });
+}
+
+// ---- Rule of 5 / Rule of 3: which criteria count, and how many may be violated
+const RULES = {
+  ro5: { def: 1, crit: [["mw", "MW &le; 500", true], ["logp", "cLogP &le; 5", true], ["hbd", "HBD &le; 5", true], ["hba", "HBA &le; 10", true]] },
+  ro3: { def: 0, crit: [["mw", "MW < 300", true], ["logp", "cLogP &le; 3", true], ["hbd", "HBD &le; 3", true], ["hba", "HBA &le; 3", true],
+                        ["rotb", "rot. bonds &le; 3", false], ["tpsa", "TPSA &le; 60 &Aring;&sup2;", false]] },
+};
+// The Rule of 5 / Rule of 3 controls: r "ro5" or "ro3"; s "" (the select), "c" (criteria) or "v" (violations).
+const ruleEl = (r, s) => $(`#f${r === "ro5" ? "Ro5" : "Ro3"}${s}`);
+// The ticked criteria of a rule.
+function ruleCriteria(r) { return [...ruleEl(r, "c").querySelectorAll("input:checked")].map(c => c.value); }
+// Offer as many allowed violations as there are ticked criteria, and grey the rule out when set to "any".
+function updateRule(r) {
+  const n = ruleCriteria(r).length, sel = ruleEl(r, "v"), prev = sel.value === "" ? RULES[r].def : +sel.value;
+  sel.innerHTML = Array.from({ length: Math.max(n, 1) }, (_, k) => `<option value="${k}">${k}${r === "ro5" && k === 1 ? " (Lipinski)" : ""}</option>`).join("");
+  sel.value = String(Math.min(prev, Math.max(n - 1, 0)));
+  $(`#rule-${r}`).classList.toggle("off", ruleEl(r, "").value === "any");
+}
+// Reset a rule to "any" with its default criteria.
+function resetRule(r) {
+  ruleEl(r, "").value = "any";
+  ruleEl(r, "c").innerHTML = RULES[r].crit.map(([k, label, on]) =>
+    `<label><input type="checkbox" value="${k}" ${on ? "checked" : ""}> ${label}</label>`).join("");
+  ruleEl(r, "v").value = ""; ruleEl(r, "v").innerHTML = "";
+  ruleEl(r, "c").querySelectorAll("input").forEach(c => c.addEventListener("change", () => { updateRule(r); updateFilterCount(); }));
+  updateRule(r);
+}
+["ro5", "ro3"].forEach(r => { resetRule(r); ruleEl(r, "").addEventListener("change", () => updateRule(r)); });
+
+// The filters as the server expects them (see Filters in app.py).
+function readFilters() {
+  const ranges = {};
+  document.querySelectorAll("#fRanges input").forEach(inp => {
+    if (inp.value.trim() === "") return;
+    (ranges[inp.dataset.f] ||= [null, null])[+inp.dataset.end] = +inp.value;
+  });
+  return { ro5: $("#fRo5").value, ro5_criteria: ruleCriteria("ro5"), ro5_max_violations: +$("#fRo5v").value,
+           ro3: $("#fRo3").value, ro3_criteria: ruleCriteria("ro3"), ro3_max_violations: +$("#fRo3v").value, ranges, covalent: $("#fCov").value, pains: $("#fPains").value,
+           libraries: [...document.querySelectorAll("#fLibList [data-lib]:checked")].map(c => c.dataset.lib),
+           storage: [...document.querySelectorAll("#fStorList [data-stor]:checked")].map(c => c.dataset.stor) };
+}
+// How many filters are in use (shown next to Advanced options).
+function filterCount() {
+  const f = readFilters();
+  return ["ro5", "ro3", "covalent", "pains"].filter(k => f[k] !== "any").length + Object.keys(f.ranges).length + (f.libraries.length ? 1 : 0) + (f.storage.length ? 1 : 0);
+}
+// Whether any filter is in use.
+function filtersActive() { return filterCount() > 0; }
+// Update the number of filters in use next to Advanced options.
+function updateFilterCount() { const n = filterCount(); $("#fCount").textContent = n ? `${n} active` : ""; }
+// Count the filters again whenever one changes.
+document.querySelectorAll("#filters select, #filters input").forEach(el => el.addEventListener("input", updateFilterCount));
+// Clear filters: every filter back to its default.
+$("#fReset").onclick = () => {
+  document.querySelectorAll("#filters select").forEach(sel => sel.selectedIndex = 0);
+  document.querySelectorAll("#fRanges input").forEach(inp => inp.value = "");
+  document.querySelectorAll("#fLibList input, #fStorList input").forEach(c => { c.checked = false; c.indeterminate = false; });
+  resetRule("ro5"); resetRule("ro3");
+  updateFilterCount();
+};
+
+// ---- storage classes (names and descriptions come from the server: storage.py)
+let storageDefs = [];
+// each class has its icon in icon_url: static/icons/<code>.svg for plate, tube and vial, api/storage-icon/<file>
+// for classes added with --storage-classes (see chemsearch/storage.py)
+// The storage class with this code (from /api/status), or undefined.
+const storageDef = code => storageDefs.find(d => d.code === code);
+// "01 Plate storage (Source plates)"; the short name is left out when there is none or it only repeats the name
+const storageLabel = d => `${d.number} ${d.name}` + (!d.short || d.short.includes(d.name) ? "" : ` (${d.short})`);
+// The storage icons of a result card (explained on hover or tap).
+function storageIcons(h) {
+  if (!h.storage || !h.storage.length) return "";
+  return `<span class="stors">${h.storage.map(c => {
+    const d = storageDef(c);
+    return `<span class="stor ${c}" data-tip="${c}" tabindex="0" role="img" aria-label="${esc(d ? `${d.number} ${d.name}: ${d.description}` : c)}">${d ? `<img src="${esc(d.icon_url)}" alt="">` : ""}</span>`;
+  }).join("")}</span>`;
+}
+// The availability line in a card's details.
+function storageText(h) {
+  if (!storageDefs.length) return "";
+  const s = (h.storage || []).map(c => storageDef(c)).filter(Boolean);
+  return `<div class="flagtext"><b>Availability:</b> ${s.length ? s.map(d => esc(storageLabel(d))).join("; ") : "no storage information"}</div>`;
+}
+// One shared tooltip for the storage icons.
+const tip = Object.assign(document.createElement("div"), { id: "tip", hidden: true });
+tip.setAttribute("role", "tooltip");
+document.body.append(tip);
+// Show the explanation of a storage icon below it (above it if there is no room below).
+function showTip(el) {
+  const d = storageDef(el.dataset.tip);
+  if (!d) return;
+  tip.innerHTML = `<b>${esc(storageLabel(d))}</b>${esc(d.description)}`;
+  tip.hidden = false;
+  const r = el.getBoundingClientRect(), t = tip.getBoundingClientRect();
+  const left = Math.max(8, Math.min(r.left + r.width / 2 - t.width / 2, innerWidth - t.width - 8));
+  const top = r.bottom + 8 + t.height < innerHeight ? r.bottom + 8 : r.top - t.height - 8;
+  tip.style.left = left + "px"; tip.style.top = top + "px";
+}
+// Hover shows the explanation; a tap (touch screens) or click keeps it until the next tap elsewhere or a scroll.
+let tipPinned = false;
+// Hide the storage tooltip.
+const hideTip = () => { tip.hidden = true; tipPinned = false; };
+document.addEventListener("mouseover", e => { const el = e.target.closest(".stor[data-tip]"); if (el) showTip(el); });
+document.addEventListener("mouseout", e => {
+  const el = e.target.closest(".stor[data-tip]");
+  if (el && !el.contains(e.relatedTarget) && !tipPinned) hideTip();
+});
+document.addEventListener("focusin", e => { const el = e.target.closest(".stor[data-tip]"); el ? showTip(el) : hideTip(); });
+document.addEventListener("click", e => { if (!e.target.closest(".stor[data-tip]")) hideTip(); });
+document.addEventListener("scroll", hideTip, true);
+
+// PAINS and Covalent badges of a result card.
+function flagBadges(h) {
+  if (!h.flags) return "";
+  return (h.flags.pains ? `<span class="badge pains" title="PAINS: ${esc(h.flags.pains)}">PAINS</span>` : "")
+       + (h.flags.covalent ? `<span class="badge cov" title="Covalent group: ${esc(h.flags.covalent)}">Covalent</span>` : "");
+}
+// The calculated properties in a card's details, with the Rule of 5 / 3 criteria the compound violates.
+function propsHtml(h) {
+  const p = h.props;
+  if (!p) return "";
+  // a value, or a dash when missing
+  const f = v => v == null ? "-" : v;
+  // a charge with its sign (+1, 0, -1), or a dash when missing
+  const sign = v => v == null ? "-" : v > 0 ? "+" + v : v;
+  // which criteria of each rule this compound violates (same tests as the filter)
+  const broken = (r) => ({
+    ro5: [["MW", p.mw, p.mw > 500], ["cLogP", p.logp, p.logp > 5], ["HBD", p.hbd, p.hbd > 5], ["HBA", p.hba, p.hba > 10]],
+    ro3: [["MW", p.mw, p.mw >= 300], ["cLogP", p.logp, p.logp > 3], ["HBD", p.hbd_lip, p.hbd_lip > 3], ["HBA", p.hba_lip, p.hba_lip > 3],
+          ["rot. bonds", p.rotb, p.rotb > 3], ["TPSA", p.tpsa, p.tpsa > 60]],
+  })[r].filter(c => c[2]).map(c => `${c[0]} ${c[1]}`);
+  // lists the violated criteria, so it reads right whatever criteria the filter used
+  const ruleText = r => {
+    const b = broken(r);
+    if (!b.length) return r === "ro3" ? "meets all criteria (incl. rot. bonds, TPSA)" : "meets all criteria";
+    const ext = r === "ro3" ? b.filter(x => /^(rot|TPSA)/.test(x)) : [];
+    const core = b.filter(x => !ext.includes(x));
+    return "violates " + [core.join(", "), ext.length ? `${ext.join(", ")} (extended criteria)` : ""].filter(Boolean).join("; ");
+  };
+  const items = [["MW", f(p.mw)], ["cLogP", f(p.logp)], ["HBD / HBA", `${f(p.hbd)} / ${f(p.hba)}`], ["Heavy atoms", f(p.heavy_atoms)],
+    ["Rot. bonds", f(p.rotb)], ["TPSA", f(p.tpsa)], ["Arom. rings", f(p.arom_rings)], ["Aliph. rings", f(p.aliph_rings)],
+    ["Fsp3", f(p.fsp3)], ...("charge_ph74" in p ? [["Charge pH 7.4", sign(p.charge_ph74)]] : []), ["Formal charge", sign(p.charge)]];
+  return `<dl class="props" title="HBD / HBA: NH + OH / N + O, as in Lipinski's Rule of 5">${items.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("")}</dl>
+    <div class="flagtext"><b>Rule of 5:</b> ${ruleText("ro5")}</div>
+    <div class="flagtext"><b>Rule of 3:</b> ${ruleText("ro3")}</div>
+    ${h.flags.pains ? `<div class="flagtext"><b>PAINS:</b> ${esc(h.flags.pains)}</div>` : ""}
+    ${h.flags.covalent ? `<div class="flagtext"><b>Covalent:</b> ${esc(h.flags.covalent)}</div>` : ""}`;
+}
+
+// Escape text for use in HTML.
+function esc(s) { return String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
+
+// Show a search's results: the summary line, a message if any, and one card per compound.
+function render(data) {
+  lastHits = data.hits;
+  lastNotFound = data.not_found || [];
+  const nf = lastNotFound.length;
+  const removed = data.before_filters != null && typeof data.total === "number" ? data.before_filters - data.total : 0;
+  const ana = data.analogues_per_id != null;  // ID search with closest analogues
+  $("#summary").textContent = (ana ? `${data.queries} shown` : `${data.count} shown`) + (data.truncated ? ` of ${data.total}` : "")
+    + (ana ? ` + ${data.analogue_count} analogues` + (data.analogue_threshold > 0 ? ` (Tanimoto \u2265 ${data.analogue_threshold.toFixed(2)})` : "") : "")
+    + (removed > 0 ? ` \u00b7 ${removed} removed by filters` : "") + (nf ? ` \u00b7 ${nf} not found` : "")
+    + ` \u00b7 ${data.elapsed_ms} ms`;
+  $("#export").style.display = data.count ? "inline-block" : "none";
+  $("#notFound").style.display = nf ? "inline-block" : "none";
+  $("#notFound").textContent = `Download not found (${nf})`;
+  const notes = [];
+  if (nf) notes.push(`${nf} of the ${data.queried} IDs ${nf === 1 ? "is" : "are"} not in the collection: `
+    + lastNotFound.slice(0, 5).join(", ") + (nf > 5 ? ", ..." : "") + (nf > 5 ? " (Download not found has the full list)." : "."));
+  if (data.note) notes.push(data.note);
+  else if (data.truncated) notes.push(`More compounds match (${data.total}). Raise the limit or narrow the query.`);
+  if (notes.length) showMsg("info", notes.join(" "));
+  const grid = $("#grid");
+  if (!data.hits.length) {
+    grid.innerHTML = '<div class="empty">No compounds found.</div>'; $("#expandAll").style.display = "none";
+    $("#mcsCtl").hidden = true; $("#clusterCtl").hidden = true; applyMcs(); applyClusters(); return;
+  }
+  // Compact cards: structure + ID only; click the structure or the ID to show/hide the details.
+  grid.innerHTML = data.hits.map((h, i) => (h.role === "query" ? qheadHtml(h, data.analogue_threshold) : "") + `
+    <article class="card${h.role === "analogue" ? " ana" : ""}">
+      <div class="pic" data-toggle title="Click to show or hide details">${picHtml(h)}</div>
+      <div class="head" data-toggle role="button" aria-expanded="false" tabindex="0">
+        <span class="cid">${esc(h.id)}</span>${storageIcons(h)}${flagBadges(h)}${h.score != null && (mode === "similarity" || h.role === "analogue") ? `<span class="score"${h.role === "analogue" ? ` title="Similarity to ${esc(h.query)} (Tanimoto)"` : ""}>${h.score.toFixed(3)}</span>` : ""}<span class="chev">&#9654;</span>
+      </div>
+      <div class="details">
+        <div class="smi" data-smi="${esc(h.smiles)}" title="Click to copy">${esc(h.smiles)}</div>
+        <dl class="kv">${Object.entries(h.data).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl>
+        ${storageText(h)}
+        ${propsHtml(h)}
+        <div class="actions">
+          <button class="btn" data-act="similar" data-i="${i}">Find similar</button>
+          <button class="btn" data-act="edit" data-i="${i}">Edit as query</button>
+        </div>
+      </div>
+    </article>`).join("");
+  $("#expandAll").style.display = "inline-block";
+  $("#expandAll").textContent = "Expand all";
+  $("#mcsCtl").hidden = data.hits.length < 2;
+  $("#clusterCtl").hidden = data.hits.length < 2;
+  drawSeq++; drawPending.clear();
+  observeUndrawn();
+  applyMcs();
+  applyClusters();
+}
+
+// ---- long result lists: structures beyond the first 100 come without a drawing and are drawn when they
+// scroll into view (in batches), so thousands of results stay quick to show and to scroll.
+let drawSeq = 0, drawBusy = false;
+const drawPending = new Set();
+// A card's drawing, or a grey placeholder until it is drawn.
+const picHtml = h => h.svg || '<div class="wait" aria-label="drawing..."></div>';
+// Collects the cards that come near the screen and starts drawing them.
+const drawObserver = new IntersectionObserver(entries => {
+  entries.forEach(e => {
+    if (!e.isIntersecting) return;
+    drawObserver.unobserve(e.target);
+    const i = +e.target.closest(".card").dataset.i;
+    if (lastHits[i] && !lastHits[i].svg) drawPending.add(i);
+  });
+  drawNext();
+}, { rootMargin: "800px 0px" });
+// The line above a compound of an ID search with analogues: its ID and how many analogues follow
+// (thr: the lowest similarity asked for).
+function qheadHtml(h, thr) {
+  const n = h.analogues;
+  const what = n == null ? "analogues not looked up (see the note above)"
+    : n === 0 ? (thr > 0 ? `no analogues with similarity &ge; ${thr.toFixed(2)} (or all removed by the filters)`
+                         : "no analogues (none similar, or all removed by the filters)")
+    : `${n} closest analogue${n > 1 ? "s" : ""}, most similar first`;
+  return `<div class="qhead"><b>${esc(h.id)}</b><span>${what}</span></div>`;
+}
+
+// Watch the cards that still need a drawing, so they are drawn as they come into view.
+function observeUndrawn() {
+  drawObserver.disconnect();
+  document.querySelectorAll("#grid .card").forEach((card, i) => {
+    card.dataset.i = i;
+    if (lastHits[i] && !lastHits[i].svg) drawObserver.observe(card.querySelector(".pic"));
+  });
+}
+// Ask the server to draw the next batch of waiting cards (up to 60), then continue with the rest.
+async function drawNext() {
+  if (drawBusy || !drawPending.size) return;
+  drawBusy = true;
+  const seq = drawSeq, batch = [...drawPending].sort((a, b) => a - b).slice(0, 60);
+  batch.forEach(i => drawPending.delete(i));
+  try {
+    const r = await fetch("api/draw", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ smiles: batch.map(i => lastHits[i].smiles), ...(drawQuery || {}) }) });
+    const d = await r.json();
+    if (r.ok && seq === drawSeq) batch.forEach((i, k) => {
+      lastHits[i].svg = d.svgs[k];
+      const aligned = mcsResult && mcsResult.results[i] && mcsResult.results[i].svg;  // keep the MCS-aligned drawing
+      const card = document.querySelector(`#grid .card[data-i="${i}"]`);
+      if (card && !aligned) card.querySelector(".pic").innerHTML = d.svgs[k];
+    });
+  } catch (e) { /* the placeholders stay; scrolling back retries */ }
+  drawBusy = false;
+  if (seq === drawSeq && drawPending.size) drawNext();
+}
+
+// ---- maximum common substructure: highlight it and draw all results in the same orientation
+let mcsSeq = 0, mcsResult = null;
+["#mcsOn", "#mcsThr", "#mcsRings"].forEach(sel => $(sel).addEventListener("change", applyMcs));
+
+// Put back each card's own drawing (common substructure off, or not found).
+function showOriginalDrawings() {
+  document.querySelectorAll("#grid .card").forEach((card, i) => {
+    if (!lastHits[i]) return;
+    card.querySelector(".pic").innerHTML = picHtml(lastHits[i]);
+    card.querySelector(".nomcs")?.remove();
+  });
+  observeUndrawn();
+}
+
+// ---- 2D pharmacophore of the result set, drawn over the common core
+const PHARM = {  // colours follow common pharmacophore conventions
+  donor:       { name: "H-bond donor",       short: "HBD",  colour: "#16a34a" },
+  acceptor:    { name: "H-bond acceptor",    short: "HBA",  colour: "#dc2626" },
+  positive:    { name: "Positive ionizable", short: "Pos",  colour: "#2563eb" },
+  negative:    { name: "Negative ionizable", short: "Neg",  colour: "#c026d3" },
+  aromatic:    { name: "Aromatic ring",      short: "Ar",   colour: "#7c3aed" },
+  hydrophobic: { name: "Hydrophobic",        short: "Hyd",  colour: "#d97706" },
+};
+let currentCore = null;
+["#pharmOn", "#pharmThr"].forEach(sel => $(sel).addEventListener("change", drawPharmacophore));
+
+// Draw the pharmacophore markers over the common core, with their legend and the table per position.
+function drawPharmacophore() {
+  const core = currentCore, svg = $("#coreSvg svg");
+  if (!core || !svg) return;
+  svg.querySelector("g.pharm")?.remove();
+  const on = $("#pharmOn").checked, thr = +$("#pharmThr").value;
+  $("#pharmLegend").innerHTML = ""; $("#pharmTable").innerHTML = "";
+  if (!on || !core.positions || !core.core_features) return;
+  const NS = "http://www.w3.org/2000/svg", n = core.compounds;
+  const g = document.createElementNS(NS, "g"); g.setAttribute("class", "pharm");
+  // add an SVG element to the marker group, with a hover text
+  const add = (tag, attrs, tip) => {
+    const el = document.createElementNS(NS, tag);
+    for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+    if (tip) { const t = document.createElementNS(NS, "title"); t.textContent = tip; el.appendChild(t); }
+    g.appendChild(el); return el;
+  };
+    // a share as a whole percentage
+  const pct = f => Math.round(f * 100) + "%";
+  const used = new Set();
+
+  // Features of the core itself: rings get a dashed circle at their centre, single atoms a coloured ring.
+  const rings = {};
+  core.core_features.filter(f => f.frac >= thr).sort((a, b) => b.frac - a.frac).forEach(f => {
+    const pts = f.atoms.map(i => core.core_px[i]);
+    const cx = pts.reduce((s, p) => s + p[0], 0) / pts.length, cy = pts.reduce((s, p) => s + p[1], 0) / pts.length;
+    const tip = `Core: ${PHARM[f.family].name} in ${f.n} of ${n} compounds (${pct(f.frac)})`;
+    used.add(f.family);
+    if (pts.length > 1) {
+      const rr = 0.55 * pts.reduce((s, p) => s + Math.hypot(p[0] - cx, p[1] - cy), 0) / pts.length;
+      add("circle", { cx, cy, r: rr, fill: PHARM[f.family].colour, "fill-opacity": 0.10 + 0.15 * f.frac,
+                      stroke: PHARM[f.family].colour, "stroke-width": 2, "stroke-dasharray": "4 3", "stroke-opacity": 0.4 + 0.6 * f.frac }, tip);
+    } else {
+      const k = rings[f.atoms[0]] = (rings[f.atoms[0]] || 0) + 1;  // several features on one atom: nested rings
+      add("circle", { cx, cy, r: 9 + 5 * k, fill: "none", stroke: PHARM[f.family].colour,
+                      "stroke-width": 2.5, "stroke-opacity": 0.35 + 0.65 * f.frac }, tip);
+    }
+  });
+
+  // Features of the substituents at each R position: a row of dots just beyond the R label,
+  // across the vector, each sized by how often the feature occurs there.
+  const W = core.width, H = core.height;
+  core.positions.forEach(p => {
+    const feats = p.features.filter(f => f.frac >= thr).sort((a, b) => b.frac - a.frac);
+    if (!feats.length) return;
+    let vx = p.px[0] - p.attach_px[0], vy = p.px[1] - p.attach_px[1];
+    const L = Math.hypot(vx, vy) || 1; vx /= L; vy /= L;
+    const ux = -vy, uy = vx, step = 15;
+    const bx = p.px[0] + vx * 22, by = p.px[1] + vy * 22;
+    feats.forEach((f, k) => {
+      const off = (k - (feats.length - 1) / 2) * step;
+      const x = Math.min(W - 8, Math.max(8, bx + ux * off)), y = Math.min(H - 8, Math.max(8, by + uy * off));
+      used.add(f.family);
+      add("circle", { cx: x, cy: y, r: 3 + 4.5 * f.frac, fill: PHARM[f.family].colour, "fill-opacity": 0.85,
+                      stroke: "#fff", "stroke-width": 1 },
+          `${p.label}: ${PHARM[f.family].name} in ${f.n} of ${p.count} substituents (${pct(f.frac)}), typically ${f.bonds} bond${f.bonds > 1 ? "s" : ""} from the core`);
+    });
+  });
+  svg.appendChild(g);
+
+  // Legend (feature types shown) and a table per position.
+  $("#pharmLegend").innerHTML = Object.entries(PHARM).filter(([k]) => used.has(k))
+    .map(([k, v]) => `<span><i style="background:${v.colour}"></i>${v.name}</span>`).join("")
+    + (used.size ? `<span title="Dots beyond an R label: features in the substituents there, larger = more frequent. Circles on the core: features of the core itself.">size = frequency &middot; hover for details</span>` : "");
+  const rows = [];
+  const coreFeats = core.core_features.filter(f => f.frac >= thr).sort((a, b) => b.frac - a.frac);
+  // Same feature type at the same frequency in several places (e.g. two aromatic rings): one entry, "x2".
+  const grouped = [];
+  coreFeats.forEach(f => {
+    const g = grouped.find(x => x.family === f.family && pct(x.frac) === pct(f.frac));
+    g ? g.times++ : grouped.push({ ...f, times: 1 });
+  });
+  if (grouped.length) rows.push(`<tr><td>Core</td><td>${grouped.map(f =>
+      `<span class="f" title="${f.times > 1 ? f.times + " places on the core, each in " : "In "}${f.n} of ${n} compounds"><i style="background:${PHARM[f.family].colour}"></i>${PHARM[f.family].short}${f.times > 1 ? " &times;" + f.times : ""} ${pct(f.frac)}</span>`).join("")}</td></tr>`);
+  core.positions.forEach(p => {
+    const feats = p.features.filter(f => f.frac >= thr).sort((a, b) => b.frac - a.frac);
+    rows.push(`<tr><td>${p.label}</td><td>${feats.length ? feats.map(f =>
+      `<span class="f" title="${f.n} of ${p.count} substituents; median ${f.bonds} bond(s) from the core"><i style="background:${PHARM[f.family].colour}"></i>${PHARM[f.family].short} ${pct(f.frac)} &middot; ${f.bonds}b</span>`).join("")
+      : `<span class="none">none &ge; ${pct(thr)} (of ${p.count})</span>`}</td></tr>`);
+  });
+  $("#pharmTable").innerHTML = rows.length ? `<table><thead><tr><th>Where</th><th title="Core: share of all compounds. R positions: share of the compounds with a substituent there, and the median distance from the core in bonds.">Features &middot; % &middot; bonds from core</th></tr></thead><tbody>${rows.join("")}</tbody></table>` : "";
+}
+
+// Show the common core panel (core drawing, R positions, pharmacophore), or hide it when core is null.
+function showCore(core) {
+  const panel = $("#corePanel");
+  if (!core) { panel.hidden = true; currentCore = null; return; }
+  currentCore = core;
+  $("#coreSvg").innerHTML = core.svg;
+  drawPharmacophore();
+  const n = core.compounds;
+  $("#coreLegend").innerHTML = core.positions.length
+    ? core.positions.map(p => `<span title="${p.count} of ${n} compounds have a substituent at this ${p.element} atom${p.in_ring ? " (ring atom: includes fused rings)" : ""}"><b>${p.label}</b> ${p.count}/${n}</span>`).join("")
+    : "";
+  $("#coreNote").textContent = core.positions.length
+    ? `R marks every position where at least one of the ${n} compounds has a substituent (or a fused ring); the numbers say how many. Same orientation as the result cards.`
+    : `None of the ${n} compounds has a substituent on this core: it is the whole common structure.`;
+  panel.hidden = false;
+}
+
+// Show the common-substructure bar above the results (kind "warn" for a warning); empty html hides it.
+function mcsBar(kind, html) {
+  const bar = $("#mcsBar");
+  bar.className = kind === "warn" ? "warn" : "";
+  bar.innerHTML = html;
+  bar.hidden = !html;
+}
+
+// Common substructure: find it for the shown results (up to 1000), redraw every card aligned on it and
+// show the common core; switched off, put the original drawings back. Answers to older requests are ignored.
+async function applyMcs() {
+  const on = $("#mcsOn").checked && lastHits.length >= 2;
+  $("#mcsCtl").classList.toggle("on", $("#mcsOn").checked);
+  const seq = ++mcsSeq;  // ignore answers to older requests (results or options changed meanwhile)
+  mcsResult = null;
+  if (!on) { showOriginalDrawings(); mcsBar("", ""); showCore(null); return; }
+  if (lastHits.length > 1000) {
+    showOriginalDrawings(); showCore(null);
+    mcsBar("warn", `The common substructure is found for up to 1,000 results (here ${lastHits.length.toLocaleString()}). Lower Max results or narrow the search.`);
+    return;
+  }
+  mcsBar("", `Finding the common substructure of ${lastHits.length} compounds...`);
+  let d;
+  try {
+    const r = await fetch("api/mcs", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ smiles: lastHits.map(h => h.smiles), threshold: +$("#mcsThr").value, complete_rings: $("#mcsRings").checked }) });
+    d = await r.json();
+    if (!r.ok) throw new Error(d.detail);
+  } catch (e) {
+    if (seq === mcsSeq) { showOriginalDrawings(); showCore(null); mcsBar("warn", `Common substructure failed: ${esc(e.message)}`); }
+    return;
+  }
+  if (seq !== mcsSeq) return;
+  if (!d.found) {
+    showOriginalDrawings();
+    showCore(null);
+    const tips = [];
+    if (+$("#mcsThr").value === 1) tips.push("lower the share of compounds that must contain it");
+    if ($("#mcsRings").checked) tips.push("untick 'whole rings'");
+    mcsBar("warn", `These compounds have no common substructure${d.timed_out ? " (time limit reached)" : ""}.` + (tips.length ? ` Try to ${tips.join(" or ")}.` : ""));
+    return;
+  }
+  mcsResult = d;
+  showCore(d.core);
+  document.querySelectorAll("#grid .card").forEach((card, i) => {
+    const res = d.results[i];
+    if (!res) return;
+    if (res.svg) card.querySelector(".pic").innerHTML = res.svg;
+    card.querySelector(".nomcs")?.remove();
+    if (!res.contains) card.querySelector(".chev").insertAdjacentHTML("beforebegin", '<span class="nomcs" title="This compound does not contain the common substructure">not in MCS</span>');
+  });
+  const notAligned = d.contained - d.aligned;
+  mcsBar(d.timed_out ? "warn" : "", `
+    <span><strong>Common substructure:</strong> ${d.num_atoms} atoms, ${d.num_bonds} bonds &middot; in ${d.contained} of ${d.total} compounds
+      ${d.timed_out ? " &middot; <strong>time limit reached</strong>, showing the largest found so far" : ""}
+      ${notAligned > 0 ? ` &middot; ${notAligned} could not be aligned` : ""}</span>
+    <code title="${esc(d.smarts)}">${esc(d.smarts)}</code><span class="grow"></span>
+    <button class="btn" id="mcsCopy">Copy SMARTS</button>
+    <button class="btn" id="mcsSearch" title="Run a substructure search with this common substructure">Search with it</button>`);
+  $("#mcsCopy").onclick = () => { navigator.clipboard?.writeText(d.smarts); $("#mcsCopy").textContent = "Copied"; };
+  $("#mcsSearch").onclick = () => {
+    $("#smiles").value = d.smarts;
+    if (editor) editor.reset();
+    setMode("substructure");
+    $("#qfmt").value = "smarts";
+    runSearch();
+  };
+}
+
+// ---- clustering of the results (Taylor-Butina, done by the server): the cards are grouped by cluster with CSS
+// "order", so the cards themselves, their drawings and the common substructure are not touched.
+// clResult: the server's answer plus byId (id -> {cluster, size, representative, rep}) and rank (id -> place).
+let clSeq = 0, clResult = null;
+["#clOn", "#clThr"].forEach(sel => $(sel).addEventListener("change", applyClusters));
+$("#clReps").addEventListener("change", () => $("#grid").classList.toggle("reps-only", $("#clReps").checked && !!clResult));
+
+// Remove the cluster headers, tags and order: the results as they came.
+function clearClusters() {
+  clResult = null;
+  $("#grid").classList.remove("reps-only", "clustered");
+  document.querySelectorAll("#grid .clhead").forEach(e => e.remove());
+  document.querySelectorAll("#grid .card").forEach(card => {
+    card.style.order = ""; card.classList.remove("rep"); card.querySelector(".cltag")?.remove();
+  });
+  $("#clInfo").textContent = "";
+}
+
+// Cluster the shown results (or remove the clustering when switched off). Answers to older requests are ignored.
+async function applyClusters() {
+  const on = $("#clOn").checked && lastHits.length >= 2;
+  $("#clusterCtl").classList.toggle("on", $("#clOn").checked);
+  const seq = ++clSeq;
+  clearClusters();
+  if (!on) return;
+  $("#clInfo").textContent = `clustering ${lastHits.length} compounds...`;
+  let d;
+  try {
+    const r = await fetch("api/cluster", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ids: lastHits.map(h => String(h.id)), threshold: +$("#clThr").value }) });
+    d = await r.json();
+    if (!r.ok) throw new Error(typeof d.detail === "string" ? d.detail : "the request was not accepted");
+  } catch (e) {
+    if (seq === clSeq) $("#clInfo").textContent = `Clustering failed: ${e.message}`;
+    return;
+  }
+  if (seq !== clSeq) return;
+  const byId = new Map(), rank = new Map(), heads = [];
+  let k = 0;
+  d.clusters.forEach(c => {
+    if (c.size > 1) {
+      heads.push(`<div class="clhead" style="order:${k++}"><b>Cluster ${c.cluster}</b><span>${c.size} compounds</span>`
+        + `<span>representative <code>${esc(c.representative)}</code></span></div>`);
+    } else if (!heads.single) {  // singletons come last: one header for all of them
+      heads.single = true;
+      const n = d.clusters.length - c.cluster + 1;
+      heads.push(`<div class="clhead" style="order:${k++}"><b>${n === 1 ? `Cluster ${c.cluster}` : `Clusters ${c.cluster}-${d.clusters.length}`}</b>`
+        + `<span>${n === 1 ? "a single compound" : `${n} compounds with no neighbour, one per cluster`}</span></div>`);
+    }
+    c.members.forEach(id => {
+      byId.set(id, { cluster: c.cluster, size: c.size, representative: c.representative, rep: id === c.representative });
+      rank.set(id, k++);
+    });
+  });
+  clResult = { ...d, byId, rank };
+  $("#grid").insertAdjacentHTML("beforeend", heads.join(""));
+  document.querySelectorAll("#grid .card").forEach(card => {
+    const h = lastHits[+card.dataset.i], c = h && byId.get(String(h.id));
+    if (!c) return;
+    card.style.order = rank.get(String(h.id));
+    card.classList.toggle("rep", c.rep);
+    card.insertAdjacentHTML("afterbegin", c.rep
+      ? `<span class="cltag rep" title="Representative of cluster ${c.cluster} (${c.size} compound${c.size > 1 ? "s" : ""})">C${c.cluster} &middot; ${c.size}</span>`
+      : `<span class="cltag" title="Cluster ${c.cluster}; representative ${esc(c.representative)}">C${c.cluster}</span>`);
+  });
+  $("#grid").classList.toggle("reps-only", $("#clReps").checked);
+  $("#grid").classList.add("clustered");  // the per-ID lines of an analogue search no longer fit the order
+  $("#clInfo").textContent = `${d.n_clusters} clusters` + (d.singletons ? ` (${d.singletons} singletons)` : "") + ` \u00b7 ${d.elapsed_ms} ms`;
+}
+
+// ---- result cards: clicks and keys
+// Clicks on a card: a storage icon shows its explanation, the SMILES is copied, the structure or ID opens the
+// details, and the buttons start a similarity search or put the compound in the editor.
+$("#grid").addEventListener("click", e => {
+  const stor = e.target.closest(".stor[data-tip]");
+  if (stor) { showTip(stor); tipPinned = true; return; }
+  const smiEl = e.target.closest(".smi");
+  if (smiEl) { navigator.clipboard?.writeText(smiEl.dataset.smi); smiEl.style.color = "var(--accent)"; return; }
+  const toggle = e.target.closest("[data-toggle]");
+  if (toggle) { setCardOpen(toggle.closest(".card"), !toggle.closest(".card").classList.contains("open")); return; }
+  const btn = e.target.closest("[data-act]");
+  if (!btn) return;
+  const h = lastHits[+btn.dataset.i];
+  $("#smiles").value = h.smiles;
+  if (editor) editor.readGenericMolecularInput(h.smiles);
+  if (btn.dataset.act === "similar") { setMode("similarity"); runSearch(); }
+  else if (btn.dataset.act === "edit") { setMode("substructure"); window.scrollTo({ top: 0, behavior: "smooth" }); }
+});
+$("#grid").addEventListener("keydown", e => {  // keyboard: Enter/Space on a card's ID row
+  const head = e.target.closest(".head");
+  if (e.target.closest(".stor")) return;  // a focused storage icon: its explanation is already shown
+  if (head && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); setCardOpen(head.closest(".card"), !head.closest(".card").classList.contains("open")); }
+});
+
+// Open or close a card's details.
+function setCardOpen(card, open) {
+  card.classList.toggle("open", open);
+  card.querySelector(".head").setAttribute("aria-expanded", open);
+}
+// Expand all / Collapse all.
+$("#expandAll").onclick = () => {
+  const cards = [...document.querySelectorAll("#grid .card")];
+  const open = cards.some(c => !c.classList.contains("open"));
+  cards.forEach(c => setCardOpen(c, open));
+  $("#expandAll").textContent = open ? "Collapse all" : "Expand all";
+};
+
+// ---- Export CSV: the shown results with all their data and properties (and their clusters, when clustered)
+// Write the results as a CSV file and download it.
+$("#export").onclick = () => {
+  const cols = [...new Set(lastHits.flatMap(h => Object.keys(h.data)))];
+  const pcols = lastHits.length && lastHits[0].props ? Object.keys(lastHits[0].props) : [];
+  const withStorage = storageDefs.length > 0;
+  const PNAME = { charge: "formal_charge", charge_ph74: "predicted_charge_ph7.4" };  // clearer column names
+  const cl = clResult;  // with clustering: cluster columns, rows in cluster order
+  const rows = cl ? [...lastHits].sort((a, b) => cl.rank.get(String(a.id)) - cl.rank.get(String(b.id))) : lastHits;
+  const ana = lastHits.some(h => h.role);  // ID search with analogues: which ID each row belongs to
+  const head = [...(ana ? ["query_id", "role", "analogue_rank"] : []), "id", "smiles", ana ? "similarity_to_query" : "score", ...(cl ? ["cluster", "cluster_size", "cluster_representative", "is_representative"] : []), ...cols, ...(withStorage ? ["storage"] : []), ...pcols.map(c => PNAME[c] || c), ...(pcols.length ? ["pains_patterns", "covalent_groups"] : [])];
+  // a CSV cell, quoted when needed
+  const q = v => { const s = v == null ? "" : String(v); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+  const clCells = h => { const c = cl.byId.get(String(h.id)); return [c.cluster, c.size, c.representative, c.rep ? "yes" : "no"]; };
+  const lines = [head.join(","), ...rows.map(h => [...(ana ? [h.query, h.role, h.rank] : []), h.id, h.smiles, h.score, ...(cl ? clCells(h) : []), ...cols.map(c => h.data[c]),
+    ...(withStorage ? [(h.storage || []).map(c => { const d = storageDef(c); return d ? `${d.number} ${d.name}` : c; }).join("; ")] : []),
+    ...pcols.map(c => h.props[c]), ...(pcols.length ? [h.flags.pains, h.flags.covalent] : [])].map(q).join(","))];
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([lines.join("\n")], { type: "text/csv" }));
+  a.download = ana ? "id_analogues.csv" : `${mode}_results.csv`; a.click();
+};
+
+// ---- Download not found: the IDs of the last ID search that are not in the collection, one per line
+$("#notFound").onclick = () => {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([lastNotFound.join("\n") + "\n"], { type: "text/plain" }));
+  a.download = "id_not_found.txt"; a.click();
+};
+
+// ---- Save search / Load search: the search panel as a small JSON file (nothing is stored on the server)
+const SAVE_KIND = "compound-explorer-search";
+// The structure as runSearch() sends it: the molfile for a drawn substructure query, so query atoms/bonds are kept.
+function currentStructure() {
+  const text = $("#smiles").value.trim();
+  if (editor && mode === "substructure" && $("#qfmt").value === "auto") {
+    const mb = editor.molFile();
+    if (mb && editor.smiles() === text) return mb;
+  }
+  return text;
+}
+// Save search: the search panel (type, query, settings, Max results, filters) as a .json file, named with
+// the search type and the local date and time.
+$("#saveSearch").onclick = () => {
+  const s = { kind: SAVE_KIND, version: 1, app_version: appVersion, saved: new Date().toISOString(),
+              mode, limit: +$("#limit").value, filters: readFilters() };
+  if (mode === "id") {
+    if (!$("#idq").value.trim()) return showMsg("err", "Nothing to save: enter at least one ID.");
+    s.id = { q: $("#idq").value.trim(), partial: $("#partial").checked, analogues: $("#anaOn").checked ? +$("#anaK").value : 0,
+             analogue_threshold: +$("#anaThr").value };
+  } else if (mode === "properties") {
+    if (!filtersActive()) return showMsg("err", "Nothing to save: set at least one filter (under Advanced options).");
+  } else {
+    if (!$("#smiles").value.trim()) return showMsg("err", "Nothing to save: draw a structure or paste one.");
+    s.structure = { text: $("#smiles").value.trim(), query: currentStructure() };
+    if (mode === "exact") s.exact = { ignore_stereo: $("#ignoreStereo").checked };
+    if (mode === "similarity") s.similarity = { threshold: +$("#thr").value };
+    if (mode === "substructure") s.substructure = { format: $("#qfmt").value, use_chirality: $("#chiral").checked };
+  }
+  const d = new Date(), two = n => String(n).padStart(2, "0");  // local time in the file name
+  const stamp = `${d.getFullYear()}${two(d.getMonth() + 1)}${two(d.getDate())}-${two(d.getHours())}${two(d.getMinutes())}`;
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(s, null, 1)], { type: "application/json" }));
+  a.download = `search_${mode}_${stamp}.json`; a.click();
+  showMsg("", "");
+};
+// Load search: choose a saved file...
+$("#loadSearch").onclick = () => { $("#loadFile").value = ""; $("#loadFile").click(); };
+// ...then fill in the search panel from it and run the search. Parts this data doesn't have are listed in a note.
+$("#loadFile").onchange = async e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  let s;
+  try { s = JSON.parse(await file.text()); } catch { return showMsg("err", `${file.name} is not a saved search.`); }
+  if (!s || s.kind !== SAVE_KIND || !["id", "exact", "similarity", "substructure", "properties"].includes(s.mode))
+    return showMsg("err", `${file.name} is not a saved search.`);
+  const notes = applyFilters(s.filters || {});
+  setMode(s.mode);
+  if ([...$("#limit").options].some(o => +o.value === s.limit)) $("#limit").value = String(s.limit);
+  if (s.mode === "id") {
+    $("#idq").value = s.id?.q || ""; $("#partial").checked = !!s.id?.partial;
+    $("#anaOn").checked = !!s.id?.analogues;
+    if ([...$("#anaK").options].some(o => +o.value === s.id?.analogues)) $("#anaK").value = String(s.id.analogues);
+    $("#anaThr").value = Math.min(1, Math.max(0, +s.id?.analogue_threshold || 0));
+    syncAna();
+  } else if (s.mode !== "properties") {
+    const text = s.structure?.text || "", query = s.structure?.query || text;
+    $("#smiles").value = text;
+    if (editor) { try { editor.readGenericMolecularInput(query); } catch (err) { console.error(err); } $("#smiles").value = text; }
+    else if (query !== text) $("#smiles").value = query;  // no editor yet: keep the drawn query (molfile) itself
+    if (s.mode === "exact") $("#ignoreStereo").checked = !!s.exact?.ignore_stereo;
+    if (s.mode === "similarity" && s.similarity) { $("#thr").value = s.similarity.threshold; $("#thrv").textContent = (+$("#thr").value).toFixed(2); }
+    if (s.mode === "substructure") { $("#qfmt").value = s.substructure?.format === "smarts" ? "smarts" : "auto"; $("#chiral").checked = !!s.substructure?.use_chirality; }
+  }
+  if (filtersActive()) $("#filters").open = true;
+  await runSearch();
+  if (notes.length && !$("#msg").classList.contains("err"))
+    showMsg("info", `Loaded ${file.name}. Not available in this collection, so left out: ${notes.join("; ")}.`);
+};
+// Set the filter panel from saved filters; returns what could not be applied here (libraries, storage or ranges this data lacks).
+function applyFilters(f) {
+  $("#fReset").onclick();
+  const notes = [];
+  for (const r of ["ro5", "ro3"]) {
+    if (f[r] === "pass" || f[r] === "fail") ruleEl(r, "").value = f[r];
+    if (Array.isArray(f[`${r}_criteria`])) ruleEl(r, "c").querySelectorAll("input").forEach(c => c.checked = f[`${r}_criteria`].includes(c.value));
+    updateRule(r);
+    const v = f[`${r}_max_violations`];
+    if ([...ruleEl(r, "v").options].some(o => +o.value === v)) ruleEl(r, "v").value = String(v);
+  }
+  if (["exclude", "only"].includes(f.covalent)) $("#fCov").value = f.covalent;
+  if (["exclude", "only"].includes(f.pains)) $("#fPains").value = f.pains;
+  const missingRanges = [];
+  for (const [k, ends] of Object.entries(f.ranges || {})) {
+    const inputs = document.querySelectorAll(`#fRanges input[data-f="${k}"]`);
+    if (!inputs.length) { missingRanges.push(k === "charge_ph74" ? "predicted net charge at pH 7.4" : k === "charge" ? "formal net charge" : k); continue; }
+    inputs.forEach(inp => { const v = (ends || [])[+inp.dataset.end]; inp.value = v == null ? "" : v; });
+  }
+  if (missingRanges.length) notes.push(`range filter for ${missingRanges.join(", ")}`);
+  // tick the boxes whose names are wanted; note the names that have no box here
+  const tick = (sel, attr, wanted, label) => {
+    const boxes = [...document.querySelectorAll(sel)];
+    const lost = (wanted || []).filter(w => !boxes.some(b => b.dataset[attr] === w));
+    boxes.forEach(b => b.checked = (wanted || []).includes(b.dataset[attr]));
+    if (lost.length) notes.push(`${label} ${lost.join(", ")}`);
+  };
+  tick("#fLibList [data-lib]", "lib", f.libraries, "library");
+  tick("#fStorList [data-stor]", "stor", f.storage, "availability");
+  syncLibTypes(); updateFilterCount();
+  return notes;
+}
+</script>
+</body>
+</html>

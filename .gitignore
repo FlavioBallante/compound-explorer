@@ -1,0 +1,29 @@
+# This repository is public: never commit data. Library files, build outputs, the search index and
+# files downloaded from the page all stay out.
+.env
+data/
+deploy/build-report.csv
+.chemsearch_cache/
+*.db
+*.pkl
+# library files, library lists, storage lists
+*.xlsx
+*.xlsm
+*.xls
+*.csv
+*.tsv
+library-files/
+# ...except the small example dataset that comes with the code
+!examples/**/*.csv
+!examples/library-files/
+# structures written for, and charges predicted by, cxcalc
+*.sdf
+*.sdf.gz
+charge*.txt
+# downloads from the page
+search_*.json
+id_not_found.txt
+*.zip
+# Python
+.venv/
+__pycache__/
